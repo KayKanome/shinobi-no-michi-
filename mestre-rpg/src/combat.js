@@ -129,16 +129,23 @@ export async function syncCombatSheet(pool,guildId,userId) {
   const supplied=p.inventory||p.inventario||{};
   const sourceWeapons=Array.isArray(supplied.weapons)?supplied.weapons:(Array.isArray(supplied.armas)?supplied.armas:null);
   const sourceTools=Array.isArray(supplied.tools)?supplied.tools:(Array.isArray(supplied.ferramentas)?supplied.ferramentas:null);
+  const mergeInventory=(defaults,previous,source)=>{
+    const combined=new Map();
+    for(const item of defaults||[])combined.set(item.id||normalize(item.name),structuredClone(item));
+    for(const item of previous||[])combined.set(item.id||normalize(item.name),{...combined.get(item.id||normalize(item.name)),...item});
+    for(const item of source||[])combined.set(item.id||normalize(item.name),{...combined.get(item.id||normalize(item.name)),...item});
+    return [...combined.values()];
+  };
   const inventory={
-    weapons:sourceWeapons?.length?sourceWeapons:(old.inventory?.weapons?.length?old.inventory.weapons:kit.weapons),
-    tools:sourceTools?.length?sourceTools:(old.inventory?.tools?.length?old.inventory.tools:kit.tools)
+    weapons:mergeInventory(kit.weapons,old.inventory?.weapons,sourceWeapons),
+    tools:mergeInventory(kit.tools,old.inventory?.tools,sourceTools)
   };
   const learned=p.knownJutsus||p.known_jutsus||p.jutsus;
   const suppliedJutsus=Array.isArray(learned)?learned:[];
   const jutsus=[...kit.jutsus,...suppliedJutsus].filter((j,i,a)=>a.findIndex(x=>(x.id||x.name||x)===(j.id||j.name||j))===i);
   const next={
     guild_id:guildId,user_id:userId,name:p.name||p.nome||old.name||"Shinobi",
-    clan:p.clan||p.cla||"Sem clã",primary_style:p.style||p.primary_style||p.estilo||old.primary_style||null,
+    clan:p.clan||p.cla||"Sem clã",primary_style:p.style||p.primary_style||p.estilo||null,
     level,rank:p.rank||p.classificacao||"Estudante",element,
     image_url:p.imageUrl||p.image_url||p.imagem||"",description:p.description||p.descricao||"",
     attributes:mapped,masteries:p.masteries||p.maestrias||p.mastery||{},
