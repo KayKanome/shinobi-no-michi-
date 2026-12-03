@@ -23,11 +23,16 @@ const ensureRpg = player => {
   player.style ??= null;
   player.clan ??= "Sem clã";
   player.puppet ??= null;
+  player.puppets ??= player.puppet ? [{...player.puppet,id:"legacy-puppet",imageUrl:player.puppet.imageUrl||"",equipped:[]}] : [];
+  player.activePuppetId ??= player.puppets[0]?.id ?? null;
   player.companion ??= null;
   player.element ??= null;
   player.knownJutsus ??= [];
   player.masteries ??= { ninjutsu: 0, genjutsu: 0, armas: 0, ferramentas: 0, armadilhas: 0, marionetes: 0 };
-  player.inventory ??= null;
+  player.inventory ??= {
+    weapons:[{id:"sword",name:"Espada de treino",baseDamage:3,quantity:1,consumable:false},{id:"katana",name:"Katana de treino",baseDamage:4,quantity:1,consumable:false},{id:"bo",name:"Bastão de treino",baseDamage:3,quantity:1,consumable:false}],
+    tools:[{id:"kunai",name:"Kunai",baseDamage:2,range:30,quantity:5,consumable:true},{id:"shuriken",name:"Shuriken",baseDamage:2,range:30,quantity:5,consumable:true},{id:"smoke",name:"Bomba de fumaça",baseDamage:0,range:10,quantity:1,consumable:true},{id:"wire",name:"Rolo de fios",baseDamage:0,range:10,quantity:1,consumable:false},{id:"explosive-tag",name:"Selo explosivo",baseDamage:5,range:10,quantity:2,consumable:true}]
+  };
 };
 const attributeKey = input => Object.keys(ATTRIBUTES).find(key => normalize(key) === normalize(input) || normalize(ATTRIBUTES[key]) === normalize(input));
 
@@ -137,13 +142,55 @@ export async function handleRpgCommand({ from, text, repository, now = Date.now(
   }
 
   if (command === "marionete") {
-    if (player.style !== "marionetista") return "A criação de marionetes exige o estilo principal Marionetista. Escolha com !estilo marionetista.";
-    const name = args.join(" ").trim();
-    if (name.length < 2 || name.length > 24) return "Informe um nome de 2 a 24 caracteres. Exemplo: !marionete Karasu.";
-    if (player.puppet) return `Você já possui a marionete **${player.puppet.name}**. A ficha de teste permite uma marionete inicial.`;
-    player.puppet = { name, level: 1, integrity: 100, slots: 2, heat: 0 };
-    await repository.savePlayer(player);
-    return `Marionete **${name}** cadastrada! Nv. 1, 100 de integridade e 2 espaços de suporte. A personalização de imagem e equipamentos será adicionada em uma etapa própria.`;
+    if (normalize(player.style) !== "marionetista") return "A criação de marionetes exige a especialização principal Marionetista, sorteada na Ficha Shinobi da Momoka.";
+    const sub=normalize(args[0]||"");
+    const stage=Number(player.masteries?.marionetes||0);
+    const slots=stage>=50?6:stage>=30?5:stage>=15?4:stage>=5?3:2;
+    if(!args.length||sub==="listar"||sub==="status") {
+      return ["*MARIONETES*",...(player.puppets||[]).map(p=>"• "+p.name+" — "+p.integrity+"/100 integridade — "+(p.equipped||[]).length+"/"+p.slots+" compartimentos"+(p.id===player.activePuppetId?" • ATIVA":"")),"","Compartimentos pela maestria: Iniciante 2 • Aprendiz 3 • Experiente 4 • Especialista 5 • Mestre 6.","Criar: !marionete criar Nome;https://imagem.png","Ativar: !marionete ativar Nome","Equipar: !marionete equipar Nome da Marionete;Nome do item"].join("\n");
+    }
+    if(sub==="criar") {
+      const fields=args.slice(1).join(" ").split(";").map(x=>x.trim());
+      const name=fields[0],imageUrl=fields[1]||"";
+      if(!name||name.length<2||name.length>24)return "Informe um nome de 2 a 24 caracteres. Exemplo: !marionete criar Karasu;https://imagem.png";
+      if(imageUrl&&!/^https:\/\//i.test(imageUrl))return "A imagem precisa ser um link HTTPS válido.";
+      const puppet={id:"puppet-"+now+"-"+(player.puppets.length+1),name,imageUrl,level:1,integrity:100,maxIntegrity:100,slots,equipped:[],heat:0};
+      player.puppets.push(puppet);
+      player.activePuppetId ||= puppet.id;
+      player.puppet=puppet;
+      await repository.savePlayer(player);
+      return "Marionete **"+name+"** criada! Integridade 100/100, "+slots+" compartimentos. Ela está "+(player.activePuppetId===puppet.id?"ativa":"guardada")+".";
+    }
+    if(sub==="ativar") {
+      const name=args.slice(1).join(" ").trim();
+      const puppet=player.puppets.find(p=>normalize(p.name)===normalize(name));
+      if(!puppet)return "Não encontrei essa marionete. Use !marionete listar.";
+      player.activePuppetId=puppet.id;player.puppet=puppet;
+      await repository.savePlayer(player);
+      return "Marionete **"+puppet.name+"** selecionada como ativa. Durante uma sessão, trocar de marionete consome 1 ação.";
+    }
+    if(sub==="imagem") {
+      const fields=args.slice(1).join(" ").split(";").map(x=>x.trim());
+      const puppet=player.puppets.find(p=>normalize(p.name)===normalize(fields[0]));
+      if(!puppet)return "Informe uma marionete existente: !marionete imagem Nome;https://imagem.png";
+      if(!/^https:\/\//i.test(fields[1]||""))return "Informe um link HTTPS válido para a imagem.";
+      puppet.imageUrl=fields[1];await repository.savePlayer(player);
+      return "Imagem da marionete **"+puppet.name+"** atualizada.";
+    }
+    if(sub==="equipar") {
+      const fields=args.slice(1).join(" ").split(";").map(x=>x.trim());
+      const puppet=player.puppets.find(p=>normalize(p.name)===normalize(fields[0]));
+      if(!puppet)return "Informe uma marionete existente: !marionete equipar Nome;Item";
+      const itemName=fields[1]||"";
+      const item=[...(player.inventory.weapons||[]),...(player.inventory.tools||[])].find(x=>normalize(x.name)===normalize(itemName)&&Number(x.quantity)>0);
+      if(!item)return "Esse item não está disponível no seu inventário.";
+      if((puppet.equipped||[]).length>=Math.min(Number(puppet.slots||2),slots))return "Todos os compartimentos desta marionete estão ocupados.";
+      item.quantity-=1;
+      puppet.equipped||=[];puppet.equipped.push({...item,quantity:1,equipped:true});
+      await repository.savePlayer(player);
+      return item.name+" equipado em **"+puppet.name+"**. Compartimentos: "+puppet.equipped.length+"/"+puppet.slots+".";
+    }
+    return "Comandos: !marionete criar Nome;URL | listar | ativar Nome | imagem Nome;URL | equipar Nome;Item.";
   }
 
   if (command === "companheiro") {
