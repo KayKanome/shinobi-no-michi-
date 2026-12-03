@@ -88,6 +88,7 @@ async function handleSlashCommand(interaction) {
     if(users.some(u=>u.bot) || new Set(users.map(u=>u.id)).size!==users.length) return interaction.reply({content:"Selecione jogadores humanos e diferentes.",ephemeral:true});
     const ids=users.map(u=>u.id);
     if(!ids.includes(interaction.user.id)) ids.unshift(interaction.user.id);
+    if(ids.length<2||ids.length>4)return interaction.reply({content:"A sessão precisa ter de 2 a 4 jogadores, contando quem a iniciou.",ephemeral:true});
     await interaction.deferReply();
     try {
       const chars=await createSession(pool,{channelId:interaction.channelId,guildId:interaction.guildId,title,scenario,ownerId:interaction.user.id,playerIds:ids});
