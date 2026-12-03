@@ -65,6 +65,7 @@ export function normalizeShinobiAttributes(player) {
   };
   player.attributePoints = Number.isFinite(Number(player.attributePoints)) ? Number(player.attributePoints) : 6;
   if(player.initialAttributePointsRemaining===undefined||player.initialAttributePointsRemaining===null)player.initialAttributePointsRemaining=Math.min(6,Math.max(0,player.attributePoints));
+  if (!player.village || player.village === "Konohagakure") player.village = "Dawnagakure";
   player.attributeSchemaVersion = 2;
   return player;
 }
