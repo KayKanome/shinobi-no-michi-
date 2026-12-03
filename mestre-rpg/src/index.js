@@ -379,8 +379,25 @@ client.on("messageCreate", async message => {
           const before=getDistance(state,message.author.id,otherId);
           setDistance(state,message.author.id,otherId,retreat?before+meters:before-meters);
         }
+        const triggered=[];
+        for(const trap of state.traps.filter(x=>x.owner_id!==message.author.id)) {
+          const before=Number(trap.positions?.[message.author.id]??20);
+          const after=getDistance(state,message.author.id,trap.owner_id);
+          trap.positions ||= {};trap.positions[message.author.id]=after;
+          if(before>2&&after<=2) {
+            const detection=d20()+Number(c.attributes.per||1);
+            if(detection>=Number(trap.difficulty||15))outcome+=" Você percebeu uma armadilha antes de acioná-la (PER "+detection+").";
+            else {
+              c.current_pv=Math.max(0,c.current_pv-3);
+              c.conditions=[...(c.conditions||[]),"Preso em armadilha de fios"];
+              outcome+=" Uma armadilha de fios foi acionada: -3 PV e condição Preso.";
+            }
+            triggered.push(trap);
+          }
+        }
+        state.traps=state.traps.filter(x=>!triggered.includes(x));
         const distance=targetId?getDistance(state,message.author.id,targetId):null;
-        outcome=(retreat?"Recuou ":"Avançou ")+meters+" metros."+(distance===null?"":" Distância do alvo: "+distance+" m ("+distanceCategory(distance)+").");
+        outcome=(retreat?"Recuou ":"Avançou ")+meters+" metros."+(distance===null?"":" Distância do alvo: "+distance+" m ("+distanceCategory(distance)+").")+outcome;
       } else if(detectIntent) {
         masteryCategory="armadilhas";
         if(!actionCost(state,message.author.id,1)) return message.reply("Você já utilizou suas três ações nesta rodada.");
@@ -395,7 +412,7 @@ client.on("messageCreate", async message => {
         masteryCategory="armadilhas";
         if(!tool||tool.id!=="wire") return message.reply("Você precisa ter um rolo de fios no inventário.");
         if(!actionCost(state,message.author.id,1)) return message.reply("Você já utilizou suas três ações nesta rodada.");
-        state.traps.push({owner_id:message.author.id,difficulty:15,created_round:state.round,description:"Armadilha simples de fios"});
+        state.traps.push({owner_id:message.author.id,difficulty:15,created_round:state.round,description:"Armadilha simples de fios",positions:Object.fromEntries(ids.filter(id=>id!==message.author.id).map(id=>[id,getDistance(state,message.author.id,id)]))});
         outcome="Armadilha simples preparada com fios. Um oponente pode tentar percebê-la com PER.";
       } else if(j) {
         const technique=typeof j==="string"?{name:j,cost:1,baseDamage:0,actions:1,range:10,seals:[]}:j;
