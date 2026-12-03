@@ -313,7 +313,7 @@ function rpHomePanel(ownerId, characters) {
 }
 
 function rpCharacterPanel(ownerId, character) {
-  const embed = new EmbedBuilder().setColor(0xD98BB8).setTitle(`🎭 ${character.name}`).setDescription((character.description || "Sem descrição cadastrada.") + "\n\n**Personagem ativo para RP.** Para interpretar, escreva `RP.` seguido da sua mensagem no canal.").addFields({ name: "Apresentação", value: character.introduction || "Nenhuma apresentação cadastrada." }).setFooter({ text: "Personagem ativo • Painel privado" });
+  const embed = new EmbedBuilder().setColor(0xD98BB8).setTitle(`🎭 ${character.name}`).setDescription((character.description || "Sem descrição cadastrada.") + "\n\n**Personagem ativo para RP.** Para interpretar, escreva `RP:` seguido da sua mensagem no canal.").addFields({ name: "Apresentação", value: character.introduction || "Nenhuma apresentação cadastrada." }).setFooter({ text: "Personagem ativo • Painel privado" });
   if (character.imageUrl) embed.setThumbnail(character.imageUrl);
   const manage = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`rp:edit:${character.id}:${ownerId}`).setLabel("Editar").setEmoji("✏️").setStyle(ButtonStyle.Secondary),
@@ -368,16 +368,16 @@ async function publishAsRpCharacter(channel, client, character, ownerId, text) {
 }
 
 export async function handleRpMessage(message, client, repository) {
-  const match = String(message.content ?? "").trimStart().match(/^RP\.\s*([\s\S]*)$/i);
+  const match = String(message.content ?? "").trimStart().match(/^RP(?:\.|:)\s*([\s\S]*)$/i);
   if (!match) return false;
   const text = match[1].trim();
   if (!text) {
-    await message.reply({ content: "Depois de `RP.` escreva a interpretação que deseja publicar.", allowedMentions: { repliedUser: false } });
+    await message.reply({ content: "Depois de `RP:` escreva a interpretação que deseja publicar.", allowedMentions: { repliedUser: false } });
     return true;
   }
   const character = await repository.getActiveRpCharacter(message.author.id);
   if (!character) {
-    await message.reply({ content: "Você ainda não escolheu um personagem ativo. Use `/personagem` e selecione um personagem antes de enviar `RP.`.", allowedMentions: { repliedUser: false } });
+    await message.reply({ content: "Você ainda não escolheu um personagem ativo. Use `/personagem` e selecione um personagem antes de enviar `RP:`.", allowedMentions: { repliedUser: false } });
     return true;
   }
   try {
