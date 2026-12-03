@@ -97,7 +97,9 @@ async function handleSlashCommand(interaction) {
         await user.send({content:"🔒 Sua ficha de combate privada para **"+title+"** está pronta. Use /ficha-combate para consultá-la novamente.",embeds:[privateCombatEmbed(character)]});
       }));
       const dmFailed=dmResults.filter(r=>r.status==="rejected").length;
-      return interaction.editReply({content:"🥷 **Sessão iniciada!** Distância inicial: média (20 metros). O Renkage só considera mensagens iniciadas com `RP:`. As fichas individuais foram enviadas por mensagem privada."+(dmFailed?" Não consegui enviar "+dmFailed+" ficha(s) por DM; os jogadores podem usar /ficha-combate.":"") ,embeds:[combatEmbed({title,scenario})]});
+      const sessionState=(await pool.query("SELECT state FROM mestre_sessions WHERE channel_id=$1",[interaction.channelId])).rows[0]?.state||{};
+      const initiativeText=(sessionState.initiative||[]).map(x=>"<@"+x.user_id+"> ("+x.total+")").join(" → ");
+      return interaction.editReply({content:"🥷 **Sessão iniciada!** Distância inicial: média (20 metros). Ordem de iniciativa: "+initiativeText+". Primeiro turno: <@"+sessionState.turnOrder?.[0]+">. Cada jogador tem 3 ações por turno e uma reação defensiva por rodada. O Renkage só considera mensagens iniciadas com RP:. As fichas individuais foram enviadas por DM."+(dmFailed?" Não consegui enviar "+dmFailed+" ficha(s) por DM; os jogadores podem usar /ficha-combate.":"") ,embeds:[combatEmbed({title,scenario})]});
     } catch(error) { return interaction.editReply({content:error.message||"Não consegui iniciar a sessão."}); }
   }
   if (name === "solo") {
@@ -113,7 +115,9 @@ async function handleSlashCommand(interaction) {
       await thread.members.add(friend.id);
       const chars=await createSession(pool,{channelId:thread.id,guildId:interaction.guildId,title,scenario:"Aventura privada. O mestre apresenta a cena inicial.",ownerId:interaction.user.id,playerIds:[interaction.user.id,friend.id]});
       await pool.query("INSERT INTO mestre_campaigns (channel_id,guild_id,title,history,active,mode,owner_id,player_ids) VALUES ($1,$2,$3,'[]'::jsonb,TRUE,'private',$4,$5::jsonb) ON CONFLICT(channel_id) DO UPDATE SET active=TRUE,updated_at=NOW()",[thread.id,interaction.guildId,title,interaction.user.id,JSON.stringify([interaction.user.id,friend.id])]);
-      await thread.send({content:"Sessão privada iniciada. Os dois jogadores devem começar suas ações com RP:. Distância inicial: 20 metros."});
+      const sessionState=(await pool.query("SELECT state FROM mestre_sessions WHERE channel_id=$1",[thread.id])).rows[0]?.state||{};
+      const initiativeText=(sessionState.initiative||[]).map(x=>"<@"+x.user_id+"> ("+x.total+")").join(" → ");
+      await thread.send({content:"Sessão privada iniciada. Ordem de iniciativa: "+initiativeText+". Primeiro turno: <@"+sessionState.turnOrder?.[0]+">. Cada jogador tem 3 ações por turno e uma reação defensiva por rodada. Comecem as ações com RP:. Distância inicial: 20 metros."});
       for(const character of chars) try { await (await client.users.fetch(character.user_id)).send({content:"Sua ficha de combate privada para "+title+" está pronta.",embeds:[privateCombatEmbed(character)]}); } catch {}
       return interaction.editReply("Sala privada criada: " + thread.toString() + ". Renkage já está ativo nela.");
     } catch(error) {
@@ -163,6 +167,9 @@ async function handleCommand(message, args) {
     await thread.members.add(friend.id);
     await createSession(pool,{channelId:thread.id,guildId:message.guildId,title,scenario:"Aventura privada. O mestre apresenta a cena inicial.",ownerId:message.author.id,playerIds:[message.author.id,friend.id]});
     await pool.query("INSERT INTO mestre_campaigns(channel_id,guild_id,title,history,active,mode,owner_id,player_ids) VALUES($1,$2,$3,'[]'::jsonb,TRUE,'private',$4,$5::jsonb) ON CONFLICT(channel_id) DO UPDATE SET active=TRUE,updated_at=NOW()",[thread.id,message.guildId,title,message.author.id,JSON.stringify([message.author.id,friend.id])]);
+    const sessionState=(await pool.query("SELECT state FROM mestre_sessions WHERE channel_id=$1",[thread.id])).rows[0]?.state||{};
+    const initiativeText=(sessionState.initiative||[]).map(x=>"<@"+x.user_id+"> ("+x.total+")").join(" → ");
+    await thread.send({content:"Sessão privada iniciada. Ordem de iniciativa: "+initiativeText+". Primeiro turno: <@"+sessionState.turnOrder?.[0]+">. Cada jogador tem 3 ações por turno. Comecem as ações com RP:. Distância inicial: 20 metros."});
     return message.reply("Sala privada criada: "+thread.toString()+". Renkage já está ativo nela.");
   }
   if (sub === "campanha") return message.reply("Para iniciar uma sessão com jogadores e fichas sincronizadas, use /sessao. Para uma aventura privada com um amigo, use /solo.");
