@@ -350,6 +350,16 @@ function shinobiPlayerEmbed(player) {
     ).setFooter({text:"Use os botões para sortear clã/elemento; seus dados serão sincronizados pelo Renkage."});
 }
 
+function shinobiSheetControls(ownerId,player) {
+  const attrs={forca:"Força",agilidade:"Agilidade",vitalidade:"Vitalidade",inteligencia:"Inteligência",percepcao:"Percepção",controleChakra:"Controle de Chakra"};
+  const buttons=new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("rp:clanroll:"+ownerId).setLabel("Sortear clã").setEmoji("🎲").setStyle(ButtonStyle.Primary).setDisabled(Boolean(player.clan&&player.clan!=="Sem clã")),
+    new ButtonBuilder().setCustomId("rp:elementroll:"+ownerId).setLabel("Sortear elemento").setEmoji("🌪️").setStyle(ButtonStyle.Success).setDisabled(Boolean(player.element))
+  );
+  const select=new StringSelectMenuBuilder().setCustomId("rp:attrselect:"+ownerId).setPlaceholder("Escolha um atributo para distribuir pontos")
+    .addOptions(Object.entries(attrs).map(([value,label])=>({label,value,description:"Pontos disponíveis: "+(player.attributePoints??0)})));
+  return [buttons,new ActionRowBuilder().addComponents(select)];
+}
 function rpCharacterPanel(ownerId, character) {
   const embed = new EmbedBuilder().setColor(0xD98BB8).setTitle(`🎭 ${character.name}`).setDescription((character.description || "Sem descrição cadastrada.") + "\n\n**Personagem ativo para RP.** Para interpretar, escreva `RP:` seguido da sua mensagem no canal.").addFields({ name: "Apresentação", value: character.introduction || "Nenhuma apresentação cadastrada." }).setFooter({ text: "Personagem ativo • Painel privado" });
   if (character.imageUrl) embed.setThumbnail(character.imageUrl);
@@ -551,11 +561,27 @@ export async function setupSocialInteractions(client, repository) {
         if (interaction.isButton() && parts[1] === "shinobi") {
           const player = await repository.getPlayer("discord:" + ownerId);
           if (!player) return interaction.reply({ content: "Você ainda não tem uma ficha shinobi. Registre-se com !registrar SeuNome e volte aqui.", ephemeral: true });
-          const row = new ActionRowBuilder().addComponents(
-            new ButtonBuilder().setCustomId("rp:clanroll:"+ownerId).setLabel("Sortear clã").setEmoji("🎲").setStyle(ButtonStyle.Primary),
-            new ButtonBuilder().setCustomId("rp:elementroll:"+ownerId).setLabel("Sortear elemento").setEmoji("🌪️").setStyle(ButtonStyle.Success)
-          );
-          return interaction.reply({embeds:[shinobiPlayerEmbed(player)],components:[row],ephemeral:true});
+          return interaction.reply({embeds:[shinobiPlayerEmbed(player)],components:shinobiSheetControls(ownerId,player),ephemeral:true});
+        }
+        if (interaction.isStringSelectMenu() && parts[1] === "attrselect") {
+          const attribute=interaction.values[0];
+          const modal=new ModalBuilder().setCustomId("rp:attrmodal:"+attribute+":"+ownerId).setTitle("Distribuir atributo");
+          const amount=new TextInputBuilder().setCustomId("amount").setLabel("Quantos pontos deseja distribuir?").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(2).setPlaceholder("Ex.: 2");
+          modal.addComponents(new ActionRowBuilder().addComponents(amount));
+          return interaction.showModal(modal);
+        }
+        if (interaction.isModalSubmit() && parts[1] === "attrmodal") {
+          const player=await repository.getPlayer("discord:"+ownerId);
+          if(!player) return interaction.reply({content:"Sua ficha shinobi não foi encontrada.",ephemeral:true});
+          const attribute=parts[2], amount=Number(interaction.fields.getTextInputValue("amount"));
+          const keys=["forca","agilidade","vitalidade","inteligencia","percepcao","controleChakra"];
+          if(!keys.includes(attribute)||!Number.isInteger(amount)||amount<1||amount>Number(player.attributePoints||0)) return interaction.reply({content:"Quantidade ou atributo inválido. Confira seus pontos disponíveis na ficha.",ephemeral:true});
+          const current=Number(player.attributes?.[attribute]??1);
+          if(current+amount>10) return interaction.reply({content:"O limite de cada atributo no teste é 10.",ephemeral:true});
+          player.attributes={...(player.attributes||{}),[attribute]:current+amount};
+          player.attributePoints=Number(player.attributePoints||0)-amount;
+          await repository.savePlayer(player);
+          return interaction.reply({embeds:[shinobiPlayerEmbed(player)],components:shinobiSheetControls(ownerId,player),ephemeral:true});
         }
         if (interaction.isButton() && parts[1] === "clanroll") {
           const player=await repository.getPlayer("discord:"+ownerId);
@@ -583,9 +609,7 @@ export async function setupSocialInteractions(client, repository) {
           player.clan=player.clanDraft.options[index];
           delete player.clanDraft;
           await repository.savePlayer(player);
-          return interaction.update({embeds:[shinobiPlayerEmbed(player)],components:[new ActionRowBuilder().addComponents(
-            new ButtonBuilder().setCustomId("rp:elementroll:"+ownerId).setLabel("Sortear elemento").setEmoji("🌪️").setStyle(ButtonStyle.Success)
-          )]});
+          return interaction.update({embeds:[shinobiPlayerEmbed(player)],components:shinobiSheetControls(ownerId,player)});
         }
         if (interaction.isButton() && parts[1] === "elementroll") {
           const player=await repository.getPlayer("discord:"+ownerId);
@@ -593,9 +617,7 @@ export async function setupSocialInteractions(client, repository) {
           if(player.element) return interaction.reply({content:"Sua natureza já foi definida: **"+player.element+"**.",ephemeral:true});
           player.element=CHAKRA_ELEMENTS[Math.floor(Math.random()*CHAKRA_ELEMENTS.length)];
           await repository.savePlayer(player);
-          return interaction.update({embeds:[shinobiPlayerEmbed(player)],components:[new ActionRowBuilder().addComponents(
-            new ButtonBuilder().setCustomId("rp:clanroll:"+ownerId).setLabel("Sortear clã").setEmoji("🎲").setStyle(ButtonStyle.Primary)
-          )]});
+          return interaction.update({embeds:[shinobiPlayerEmbed(player)],components:shinobiSheetControls(ownerId,player)});
         }
         if (interaction.isButton() && parts[1] === "create") return interaction.showModal(rpCharacterModal(ownerId));
         if (interaction.isButton() && parts[1] === "home") return interaction.update(rpHomePanel(ownerId, await repository.getRpCharacters(ownerId)));
