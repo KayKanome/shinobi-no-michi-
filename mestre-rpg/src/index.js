@@ -269,6 +269,15 @@ function applyDamage(target,damage,defenseMode) {
   target.current_pv=Math.max(0,target.current_pv-damage);
   return damage+" PV de dano ao personagem.";
 }
+function awardMastery(character,state,category) {
+  state.masteryAwards ||= {};
+  const key=character.user_id+":"+Number(state.round||1)+":"+category;
+  if(state.masteryAwards[key])return false;
+  character.masteries ||= {};
+  character.masteries[category]=Math.min(50,Number(character.masteries[category]||0)+1);
+  state.masteryAwards[key]=true;
+  return true;
+}
 function actionCost(state,userId,cost) {
   const remaining=Number(state.actions?.[userId]??3);
   if(cost>remaining) return false;
@@ -314,7 +323,7 @@ client.on("messageCreate", async message => {
     const d20=()=>Math.floor(Math.random()*20)+1;
     const isGuard=/\b(bloqueio|bloquear|me defendo|preparo defesa|esquiva|esquivar|marionete na frente|protejo com marionete|sacrifico a marionete)\b/.test(lower);
     const passTurn=/\b(fim do meu turno|encerro meu turno|passo meu turno|termino meu turno)\b/.test(lower);
-    let outcome="",usedReaction=false,modifiedTarget=false;
+    let outcome="",usedReaction=false,modifiedTarget=false,masteryCategory=null;
     if(passTurn) {
       state.actions[message.author.id]=0;
       outcome="Você encerrou seu turno. Aguardando os outros participantes.";
@@ -342,6 +351,7 @@ client.on("messageCreate", async message => {
         if(puppet.id===c.active_puppet_id)return message.reply("Essa marionete já está ativa.");
         if(!actionCost(state,message.author.id,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
         c.active_puppet_id=puppet.id;
+        masteryCategory="marionetes";
         outcome="Marionete ativa trocada para "+puppet.name+". A troca consumiu 1 ação.";
       } else if(puppetAttack) {
         if(!target)return message.reply(ids.length>2?"Marque o alvo com @menção.":"Não encontrei o outro participante.");
@@ -351,6 +361,7 @@ client.on("messageCreate", async message => {
         if(!actionCost(state,message.author.id,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
         const equipped=(puppet.equipped||[]).find(x=>Number(x.baseDamage)>0);
         const base=Number(equipped?.baseDamage||3),attack=d20()+Number(c.attributes.con||1),def=targetDefense(target,state,targetId,"physical",d20),margin=attack-def.total;
+        masteryCategory="marionetes";
         if(margin>0){const damage=base+Math.floor(margin/3),damageText=applyDamage(target,damage,def.mode);modifiedTarget=true;outcome=puppet.name+" atacou ("+attack+" vs "+def.total+"). "+damageText;}
         else outcome=puppet.name+" não conseguiu atingir o alvo ("+attack+" vs "+def.total+").";
       } else if(moveIntent) {
@@ -363,6 +374,7 @@ client.on("messageCreate", async message => {
         const distance=targetId?getDistance(state,message.author.id,targetId):null;
         outcome=(retreat?"Recuou ":"Avançou ")+meters+" metros."+(distance===null?"":" Distância do alvo: "+distance+" m ("+distanceCategory(distance)+").");
       } else if(detectIntent) {
+        masteryCategory="armadilhas";
         if(!actionCost(state,message.author.id,1)) return message.reply("Você já utilizou suas três ações nesta rodada.");
         const trap=state.traps.find(x=>x.owner_id!==message.author.id);
         if(!trap) outcome="Você procurou, mas não encontrou nenhuma armadilha ativa.";
@@ -372,12 +384,14 @@ client.on("messageCreate", async message => {
           else outcome="Você não percebeu a armadilha. Teste: "+total+".";
         }
       } else if(trapIntent||tool?.id==="wire") {
+        masteryCategory="armadilhas";
         if(!tool||tool.id!=="wire") return message.reply("Você precisa ter um rolo de fios no inventário.");
         if(!actionCost(state,message.author.id,1)) return message.reply("Você já utilizou suas três ações nesta rodada.");
         state.traps.push({owner_id:message.author.id,difficulty:15,created_round:state.round,description:"Armadilha simples de fios"});
         outcome="Armadilha simples preparada com fios. Um oponente pode tentar percebê-la com PER.";
       } else if(j) {
         const technique=typeof j==="string"?{name:j,cost:1,baseDamage:0,actions:1,range:10,seals:[]}:j;
+        masteryCategory=technique.type==="genjutsu"?"genjutsu":"ninjutsu";
         const rankCost=JUTSU_RANK_COST[String(technique.rank||"").toUpperCase()]??Number(technique.cost??1);
         const cost=Math.max(1,rankCost-masteryCostReduction(c,technique)),actionsNeeded=technique.type==="defense"?0:Math.max(1,Number(technique.actions||1));
         if(c.current_chk<cost)return message.reply("CHK insuficiente para "+technique.name+".");
@@ -416,6 +430,7 @@ client.on("messageCreate", async message => {
           } else outcome=technique.name+" executado. Custo: "+cost+" CHK. "+(technique.effect||"");
         }
       } else if(tool) {
+        masteryCategory="ferramentas";
         const toolRange=Number(tool.range||10);
         if(target&&getDistance(state,message.author.id,targetId)>toolRange)return message.reply("Alvo fora do alcance da ferramenta. Distância: "+getDistance(state,message.author.id,targetId)+" m.");
         if((tool.baseDamage||0)>0&&!target)return message.reply("Marque o alvo com @menção para usar "+tool.name+".");
@@ -430,6 +445,7 @@ client.on("messageCreate", async message => {
           else outcome=tool.name+" foi evitada. Restam "+tool.quantity+".";
         } else outcome="Utilizou "+tool.name+". "+(tool.consumable===false?"Item reutilizável.":"Restam "+tool.quantity+".");
       } else if(attackIntent) {
+        if(weapon)masteryCategory="armas";
         if(!target)return message.reply(ids.length>2?"Marque o alvo com @menção para atacar.":"Não encontrei o outro participante.");
         if(getDistance(state,message.author.id,targetId)>2)return message.reply("Armas corpo a corpo exigem até 2 metros. Distância atual: "+getDistance(state,message.author.id,targetId)+" m.");
         if(!actionCost(state,message.author.id,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
@@ -444,6 +460,7 @@ client.on("messageCreate", async message => {
     await saveCombatSheet(pool,c);
     if(modifiedTarget&&target)await saveCombatSheet(pool,target);
     const roundEnded=resetRoundIfReady(state,ids);
+    if(masteryCategory)awardMastery(c,state,masteryCategory);
     c.combat_actions=Number(state.actions[message.author.id]??3);
     await saveCombatSheet(pool,c);
     const history=Array.isArray(state.history)?state.history:[];
