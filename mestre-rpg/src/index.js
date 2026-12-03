@@ -358,7 +358,7 @@ client.on("messageCreate", async message => {
         const cost=Math.max(1,(JUTSU_RANK_COST[String(defensiveJutsu.rank||"E").toUpperCase()]||Number(defensiveJutsu.cost||1))-masteryCostReduction(c,defensiveJutsu));
         if(c.current_chk<cost)return message.reply("CHK insuficiente para "+defensiveJutsu.name+".");
         c.current_chk-=seals.ok?cost:Math.max(1,Math.ceil(cost/2));
-        state.guards[message.author.id]="dodge";
+        if(seals.ok) state.guards[message.author.id]="dodge";
         outcome=seals.ok?defensiveJutsu.name+" preparado como reação. Custo: "+cost+" CHK.":"Selos incorretos: "+defensiveJutsu.name+" falhou e consumiu CHK parcial.";
         masteryCategory="ninjutsu";
       } else {
