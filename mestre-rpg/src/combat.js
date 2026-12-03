@@ -93,7 +93,7 @@ export function privateCombatEmbed(character) {
 }
 
 export async function syncCombatSheet(pool,guildId,userId) {
-  const source=await pool.query("SELECT data FROM shinobi_players WHERE id=$1",[userId]);
+  const source=await pool.query("SELECT data FROM shinobi_players WHERE id=$1",["discord:"+userId]);
   if(!source.rowCount) return null;
   const p=source.rows[0].data||{};
   const attrs=p.attributes||{};
