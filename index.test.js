@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { handleCommand, addExperience, createPlayer, normalizeShinobiAttributes } from "./index.js";
 import { SOCIAL_ACTIONS, formatSocialAction, isSocialPanelOwner, calculateShipResult } from "./social.js";
+import { handleRpgCommand } from "./rpg-system.js";
 
 function memoryStore() {
   const players = new Map();
@@ -95,4 +96,42 @@ test("migração preserva atributos antigos e converte os equivalentes", () => {
   assert.deepEqual(player.legacyAttributes, { forca: 4, agilidade: 3, vitalidade: 2, inteligencia: 5, percepcao: 4, controleChakra: 3 });
   assert.equal(player.attributePoints, 1);
   assert.equal(player.attributeSchemaVersion, 2);
+});
+
+
+test("progressão inicial e bônus de atributo do clã funcionam", () => {
+  const player=createPlayer("clan-level","Shinobi",1000);
+  player.clan="Uchiha";
+  assert.equal(player.initialAttributePointsRemaining,6);
+  assert.deepEqual(player.attributes,{tai:1,nin:1,gen:1,con:1,vel:1,per:1});
+  addExperience(player,100);
+  assert.equal(player.level,2);
+  assert.equal(player.attributePoints,7);
+  assert.equal(player.attributes.gen,2);
+});
+
+test("marionete pode ser criada com imagem e receber equipamento nos compartimentos", async () => {
+  const repository=memoryStore();
+  const player=createPlayer("puppet-user","Kankuro",1000);
+  player.style="Marionetista";
+  await repository.savePlayer(player);
+  const created=await handleRpgCommand({from:player.id,text:"!marionete criar Karasu;https://example.com/karasu.png",repository,now:2000});
+  assert.match(created,/Karasu/);
+  const equipped=await handleRpgCommand({from:player.id,text:"!marionete equipar Karasu;Katana de treino",repository,now:3000});
+  assert.match(equipped,/equipado/);
+  const saved=await repository.getPlayer(player.id);
+  assert.equal(saved.puppets[0].imageUrl,"https://example.com/karasu.png");
+  assert.equal(saved.puppets[0].slots,2);
+  assert.equal(saved.puppets[0].equipped[0].name,"Katana de treino");
+  assert.equal(saved.inventory.weapons.find(x=>x.id==="katana").quantity,0);
+});
+
+test("treino de maestria bloqueia repetição diária", async () => {
+  const repository=memoryStore();
+  const player=createPlayer("mastery-user","Shinobi",1000);
+  await repository.savePlayer(player);
+  const first=await handleRpgCommand({from:player.id,text:"!maestria treinar ninjutsu",repository,now:100000});
+  const second=await handleRpgCommand({from:player.id,text:"!maestria treinar ninjutsu",repository,now:200000});
+  assert.match(first,/1\/50/);
+  assert.match(second,/24 horas/);
 });
