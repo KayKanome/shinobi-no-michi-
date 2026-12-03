@@ -94,7 +94,7 @@ export function createPlayer(id, name, now = new Date()) {
   return {
     id,
     name,
-    village: "Konohagakure",
+    village: "Dawnagakure",
     clan: "Sem clã",
     rank: "Estudante",
     level: 1,
