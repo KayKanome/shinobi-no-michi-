@@ -98,6 +98,9 @@ test("sessão exige 2 a 4 fichas prontas e inicia a 20 metros", async () => {
   assert.equal(state.round,1);
   assert.equal(state.actions["1"],3);
   assert.equal(state.actions["2"],3);
+  assert.equal(state.turnIndex,0);
+  assert.deepEqual(new Set(state.turnOrder),new Set(["1","2"]));
+  assert.ok(state.initiative[0].total>=state.initiative[1].total);
   assert.equal(Object.values(state.distances)[0],20);
   await assert.rejects(()=>createSession(pool,{channelId:"x",guildId:"g",title:"x",scenario:"x",ownerId:"1",playerIds:["1"]}),/2 a 4 jogadores/);
 });
