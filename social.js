@@ -315,6 +315,41 @@ function rpHomePanel(ownerId, characters) {
   return { embeds: [embed], components: rows };
 }
 
+const SHINOBI_CLANS = ["Kazekage","Kaguya","Inuzuka","Nara","Hyūga","Uzumaki","Uchiha","Senju","Ōtsutsuki","Hatake","Akimichi","Yamanaka","Yuki","Aburame","Hoshikage"];
+const CHAKRA_ELEMENTS = ["Fogo","Água","Vento","Relâmpago","Terra"];
+
+function clanRollPanel(player, ownerId) {
+  const draft=player.clanDraft;
+  const embed=new EmbedBuilder().setColor(0xB85C38).setTitle("🎲 Sorteio de Clã")
+    .setDescription("Escolha um dos três clãs sorteados. Você pode rerrolar até duas vezes; cada novo sorteio evita os clãs que já apareceram.")
+    .addFields({name:"Sorteio "+(draft.rerolls+1)+"/3",value:draft.options.map((name,i)=>(i+1)+". **"+name+"**").join("\\n")});
+  const row=new ActionRowBuilder().addComponents(draft.options.map((name,i)=>new ButtonBuilder().setCustomId("rp:clanchoose:"+i+":"+ownerId).setLabel(name).setStyle(ButtonStyle.Primary)));
+  const reroll=new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("rp:clanreroll:"+ownerId).setLabel(draft.rerolls<2?"Rerrolar ("+(2-draft.rerolls)+" restantes)":"Último sorteio — escolha um clã").setEmoji("🎲").setStyle(ButtonStyle.Secondary).setDisabled(draft.rerolls>=2),
+    new ButtonBuilder().setCustomId("rp:shinobi:"+ownerId).setLabel("Voltar à ficha").setStyle(ButtonStyle.Secondary)
+  );
+  return {embeds:[embed],components:[row,reroll]};
+}
+function drawClanOptions(history=[]) {
+  const pool=SHINOBI_CLANS.filter(name=>!history.includes(name));
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+  return pool.slice(0,3);
+}
+function shinobiPlayerEmbed(player) {
+  const attrs=player.attributes||{}, masters=player.masteries||{};
+  return new EmbedBuilder().setColor(0xB85C38).setTitle("🥷 FICHA SHINOBI — "+player.name)
+    .setDescription("Esta é sua ficha principal. O Renkage sincroniza estes dados com a ficha privada de combate.")
+    .addFields(
+      {name:"Clã • Nível • Patente",value:[player.clan||"Sem clã","Nv. "+(player.level||1),player.rank||"Estudante"].join(" • ")},
+      {name:"Estilo principal",value:player.style||"Não definido",inline:true},
+      {name:"Elemento",value:player.element||"Não sorteado",inline:true},
+      {name:"Atributos",value:Object.entries(attrs).map(([k,v])=>k+": **"+v+"**").join("\\n").slice(0,1000)},
+      {name:"Maestrias",value:Object.entries({ninjutsu:"Ninjutsu",genjutsu:"Genjutsu",armas:"Armas",ferramentas:"Ferramentas",armadilhas:"Armadilhas",marionetes:"Marionetes"}).map(([k,label])=>label+": "+(masters[k]||0)+"/50").join("\\n")},
+      {name:"Jutsus conhecidos",value:(player.knownJutsus||[]).map(j=>typeof j==="string"?j:j.name).join(", ").slice(0,1000)||"Nenhum cadastrado"},
+      {name:"Pontos de atributo",value:String(player.attributePoints??0),inline:true}
+    ).setFooter({text:"Use os botões para sortear clã/elemento; seus dados serão sincronizados pelo Renkage."});
+}
+
 function rpCharacterPanel(ownerId, character) {
   const embed = new EmbedBuilder().setColor(0xD98BB8).setTitle(`🎭 ${character.name}`).setDescription((character.description || "Sem descrição cadastrada.") + "\n\n**Personagem ativo para RP.** Para interpretar, escreva `RP:` seguido da sua mensagem no canal.").addFields({ name: "Apresentação", value: character.introduction || "Nenhuma apresentação cadastrada." }).setFooter({ text: "Personagem ativo • Painel privado" });
   if (character.imageUrl) embed.setThumbnail(character.imageUrl);
@@ -516,19 +551,51 @@ export async function setupSocialInteractions(client, repository) {
         if (interaction.isButton() && parts[1] === "shinobi") {
           const player = await repository.getPlayer("discord:" + ownerId);
           if (!player) return interaction.reply({ content: "Você ainda não tem uma ficha shinobi. Registre-se com !registrar SeuNome e volte aqui.", ephemeral: true });
-          const attrs = player.attributes || {};
-          const masters = player.masteries || {};
-          const embed = new EmbedBuilder().setColor(0xB85C38).setTitle("🥷 FICHA SHINOBI — " + player.name)
-            .setDescription("Esta é sua ficha principal. O Renkage sincroniza estes dados com a ficha privada de combate.")
-            .addFields(
-              {name:"Clã • Nível • Patente",value:[player.clan||"Sem clã","Nv. "+(player.level||1),player.rank||"Estudante"].join(" • ")},
-              {name:"Estilo principal",value:player.style||"Não definido",inline:true},
-              {name:"Elemento",value:player.element||"Não sorteado",inline:true},
-              {name:"Atributos",value:Object.entries(attrs).map(([k,v])=>k+": **"+v+"**").join("\\n").slice(0,1000)},
-              {name:"Maestrias",value:Object.entries({ninjutsu:"Ninjutsu",genjutsu:"Genjutsu",armas:"Armas",ferramentas:"Ferramentas",armadilhas:"Armadilhas",marionetes:"Marionetes"}).map(([k,label])=>label+": "+(masters[k]||0)+"/50").join("\\n")},
-              {name:"Jutsus conhecidos",value:(player.knownJutsus||[]).map(j=>typeof j==="string"?j:j.name).join(", ").slice(0,1000)||"Nenhum cadastrado"}
-            ).setFooter({text:"Atualizações feitas na Momoka serão sincronizadas pelo Renkage."});
-          return interaction.reply({embeds:[embed],ephemeral:true});
+          const row = new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId("rp:clanroll:"+ownerId).setLabel("Sortear clã").setEmoji("🎲").setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId("rp:elementroll:"+ownerId).setLabel("Sortear elemento").setEmoji("🌪️").setStyle(ButtonStyle.Success)
+          );
+          return interaction.reply({embeds:[shinobiPlayerEmbed(player)],components:[row],ephemeral:true});
+        }
+        if (interaction.isButton() && parts[1] === "clanroll") {
+          const player=await repository.getPlayer("discord:"+ownerId);
+          if(!player) return interaction.reply({content:"Crie primeiro seu personagem na central de Personagem.",ephemeral:true});
+          if(player.clan && player.clan!=="Sem clã") return interaction.reply({content:"Seu clã já foi escolhido: **"+player.clan+"**. O sorteio não pode ser repetido depois da escolha.",ephemeral:true});
+          const options=drawClanOptions([]);
+          player.clanDraft={options,history:options,rerolls:0};
+          await repository.savePlayer(player);
+          return interaction.update(clanRollPanel(player,ownerId));
+        }
+        if (interaction.isButton() && parts[1] === "clanreroll") {
+          const player=await repository.getPlayer("discord:"+ownerId);
+          if(!player?.clanDraft) return interaction.reply({content:"Não há sorteio de clã em andamento. Comece um novo sorteio.",ephemeral:true});
+          if(player.clanDraft.rerolls>=2) return interaction.reply({content:"Este foi seu terceiro sorteio. Agora você precisa escolher um dos clãs apresentados.",ephemeral:true});
+          const history=player.clanDraft.history||player.clanDraft.options;
+          const options=drawClanOptions(history);
+          player.clanDraft={options,history:[...history,...options],rerolls:player.clanDraft.rerolls+1};
+          await repository.savePlayer(player);
+          return interaction.update(clanRollPanel(player,ownerId));
+        }
+        if (interaction.isButton() && parts[1] === "clanchoose") {
+          const player=await repository.getPlayer("discord:"+ownerId);
+          const index=Number(parts[2]);
+          if(!player?.clanDraft||!Number.isInteger(index)||!player.clanDraft.options[index]) return interaction.reply({content:"Esse sorteio expirou. Abra a ficha e sorteie novamente.",ephemeral:true});
+          player.clan=player.clanDraft.options[index];
+          delete player.clanDraft;
+          await repository.savePlayer(player);
+          return interaction.update({embeds:[shinobiPlayerEmbed(player)],components:[new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId("rp:elementroll:"+ownerId).setLabel("Sortear elemento").setEmoji("🌪️").setStyle(ButtonStyle.Success)
+          )]});
+        }
+        if (interaction.isButton() && parts[1] === "elementroll") {
+          const player=await repository.getPlayer("discord:"+ownerId);
+          if(!player) return interaction.reply({content:"Crie primeiro seu personagem.",ephemeral:true});
+          if(player.element) return interaction.reply({content:"Sua natureza já foi definida: **"+player.element+"**.",ephemeral:true});
+          player.element=CHAKRA_ELEMENTS[Math.floor(Math.random()*CHAKRA_ELEMENTS.length)];
+          await repository.savePlayer(player);
+          return interaction.update({embeds:[shinobiPlayerEmbed(player)],components:[new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId("rp:clanroll:"+ownerId).setLabel("Sortear clã").setEmoji("🎲").setStyle(ButtonStyle.Primary)
+          )]});
         }
         if (interaction.isButton() && parts[1] === "create") return interaction.showModal(rpCharacterModal(ownerId));
         if (interaction.isButton() && parts[1] === "home") return interaction.update(rpHomePanel(ownerId, await repository.getRpCharacters(ownerId)));
@@ -563,6 +630,19 @@ export async function setupSocialInteractions(client, repository) {
           const character = { id: existing?.id || randomUUID(), name, imageUrl, description: interaction.fields.getTextInputValue("description").trim(), introduction: interaction.fields.getTextInputValue("intro").trim() };
           await repository.saveRpCharacter(ownerId, character);
           await repository.setActiveRpCharacter(ownerId, character.id);
+          const playerId="discord:"+ownerId;
+          let shinobi=await repository.getPlayer(playerId);
+          if(!shinobi){
+            shinobi={id:playerId,name,village:"Konohagakure",clan:"Sem clã",rank:"Estudante",level:1,xp:0,ryos:100,chakra:100,maxChakra:100,style:null,
+              attributes:{forca:1,agilidade:1,vitalidade:1,inteligencia:1,percepcao:1,controleChakra:1},attributePoints:6,
+              element:null,knownJutsus:[],masteries:{ninjutsu:0,genjutsu:0,armas:0,ferramentas:0,armadilhas:0,marionetes:0},inventory:null,
+              imageUrl,description:character.description,puppet:null,companion:null,missionsCompleted:0,lastTrainingAt:null,lastMissionAt:null};
+            await repository.savePlayer(shinobi);
+          } else {
+            shinobi.imageUrl=imageUrl||shinobi.imageUrl||"";
+            shinobi.description=character.description||shinobi.description||"";
+            await repository.savePlayer(shinobi);
+          }
           return interaction.reply({ ...rpCharacterPanel(ownerId, character), ephemeral: true });
         }
         if (interaction.isModalSubmit() && parts[1] === "publish") {
