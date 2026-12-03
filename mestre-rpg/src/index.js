@@ -243,7 +243,7 @@ function targetDefense(target,state,targetId,kind,d20) {
   if(guards[targetId]) {
     const mode=guards[targetId];
     delete guards[targetId];
-    const attr=mode==="chakra"?Number(target.attributes.con||1):mode==="physical"?Number(target.attributes.tai||1):Number(target.attributes.vel||1);
+    const attr=mode==="chakra"||mode==="puppet"?Number(target.attributes.con||1):mode==="physical"?Number(target.attributes.tai||1):Number(target.attributes.vel||1);
     return {total:d20()+attr,mode};
   }
   const reactions=state.reactions||{};
@@ -252,6 +252,21 @@ function targetDefense(target,state,targetId,kind,d20) {
     return {total:d20()+Number(target.attributes.vel||1),mode:"esquiva"};
   }
   return {total:10+Number(target.attributes.vel||1),mode:"defesa passiva"};
+}
+function applyDamage(target,damage,defenseMode) {
+  if(defenseMode==="puppet") {
+    const puppet=(target.puppets||[]).find(p=>p.id===target.active_puppet_id&&Number(p.integrity)>0);
+    if(puppet) {
+      const absorbed=Math.min(Number(puppet.integrity),damage);
+      puppet.integrity=Math.max(0,Number(puppet.integrity)-absorbed);
+      const overflow=Math.max(0,damage-absorbed);
+      if(puppet.integrity<=0)target.active_puppet_id=null;
+      if(overflow>0)target.current_pv=Math.max(0,target.current_pv-overflow);
+      return "A marionete "+puppet.name+" absorveu "+absorbed+" PV"+(puppet.integrity<=0?" e foi sacrificada":"")+(overflow>0?"; "+overflow+" PV atingiram o personagem":"")+".";
+    }
+  }
+  target.current_pv=Math.max(0,target.current_pv-damage);
+  return damage+" PV de dano ao personagem.";
 }
 function actionCost(state,userId,cost) {
   const remaining=Number(state.actions?.[userId]??3);
@@ -296,14 +311,16 @@ client.on("messageCreate", async message => {
     const lower=normalize(actionText),targetId=findTarget(message,session);
     const target=targetId?await syncCombatSheet(pool,message.guildId,targetId):null;
     const d20=()=>Math.floor(Math.random()*20)+1;
-    const isGuard=/\b(bloqueio|bloquear|me defendo|preparo defesa|esquiva|esquivar)\b/.test(lower);
+    const isGuard=/\b(bloqueio|bloquear|me defendo|preparo defesa|esquiva|esquivar|marionete na frente|protejo com marionete|sacrifico a marionete)\b/.test(lower);
     let outcome="",usedReaction=false,modifiedTarget=false;
     if(isGuard) {
       if(!state.reactions[message.author.id]) return message.reply("Sua reação defensiva já foi usada nesta rodada.");
       state.reactions[message.author.id]=false;
-      state.guards[message.author.id]=/chakra/.test(lower)?"chakra":/bloqueio|bloquear/.test(lower)?"physical":"dodge";
+      const activePuppet=(c.puppets||[]).find(p=>p.id===c.active_puppet_id&&Number(p.integrity)>0);
+      if(/marionete/.test(lower)&&!activePuppet)return message.reply("Você não tem uma marionete ativa em condições de proteger seu personagem.");
+      state.guards[message.author.id]=/marionete/.test(lower)?"puppet":/chakra/.test(lower)?"chakra":/bloqueio|bloquear/.test(lower)?"physical":"dodge";
       usedReaction=true;
-      outcome="Reação preparada: "+(state.guards[message.author.id]==="chakra"?"bloqueio de chakra":state.guards[message.author.id]==="physical"?"bloqueio físico":"esquiva")+".";
+      outcome="Reação preparada: "+(state.guards[message.author.id]==="puppet"?"marionete na defesa":state.guards[message.author.id]==="chakra"?"bloqueio de chakra":state.guards[message.author.id]==="physical"?"bloqueio físico":"esquiva")+".";
     } else {
       const j=(c.known_jutsus||[]).find(x=>lower.includes(normalize(typeof x==="string"?x:(x.name||x.id||""))));
       const tool=c.inventory?.tools?.find(x=>lower.includes(normalize(x.name))&&Number(x.quantity)>0);
@@ -312,7 +329,26 @@ client.on("messageCreate", async message => {
       const attackIntent=/\b(ataco|atacar|golpeio|golpear|acerto|chuto|soco|corto|cortar|arremesso|lanco|lanço)\b/.test(lower);
       const trapIntent=/\b(preparo|armar|coloco|instalo)\b/.test(lower)&&/\b(armadilha|fio|fios)\b/.test(lower);
       const detectIntent=/\b(procuro|procurar|detecto|detectar|examino)\b/.test(lower)&&/\b(armadilha|fio|fios)\b/.test(lower);
-      if(moveIntent) {
+      const switchPuppet=/\b(troco|trocar|mudo|ativo)\b/.test(lower)&&/\bmarionete\b/.test(lower);
+      const puppetAttack=/\bmarionete\b/.test(lower)&&/\b(ataca|atacar|golpeia|golpear)\b/.test(lower);
+      if(switchPuppet) {
+        const puppet=(c.puppets||[]).find(p=>lower.includes(normalize(p.name))&&Number(p.integrity)>0);
+        if(!puppet)return message.reply("Informe uma marionete existente e íntegra para trocar.");
+        if(puppet.id===c.active_puppet_id)return message.reply("Essa marionete já está ativa.");
+        if(!actionCost(state,message.author.id,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
+        c.active_puppet_id=puppet.id;
+        outcome="Marionete ativa trocada para "+puppet.name+". A troca consumiu 1 ação.";
+      } else if(puppetAttack) {
+        if(!target)return message.reply(ids.length>2?"Marque o alvo com @menção.":"Não encontrei o outro participante.");
+        const puppet=(c.puppets||[]).find(p=>p.id===c.active_puppet_id&&Number(p.integrity)>0);
+        if(!puppet)return message.reply("Você precisa ter uma marionete ativa e íntegra.");
+        if(getDistance(state,message.author.id,targetId)>10)return message.reply("A marionete está fora do alcance de 10 metros.");
+        if(!actionCost(state,message.author.id,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
+        const equipped=(puppet.equipped||[]).find(x=>Number(x.baseDamage)>0);
+        const base=Number(equipped?.baseDamage||3),attack=d20()+Number(c.attributes.con||1),def=targetDefense(target,state,targetId,"physical",d20),margin=attack-def.total;
+        if(margin>0){const damage=base+Math.floor(margin/3),damageText=applyDamage(target,damage,def.mode);modifiedTarget=true;outcome=puppet.name+" atacou ("+attack+" vs "+def.total+"). "+damageText;}
+        else outcome=puppet.name+" não conseguiu atingir o alvo ("+attack+" vs "+def.total+").";
+      } else if(moveIntent) {
         if(!actionCost(state,message.author.id,1)) return message.reply("Você já utilizou suas três ações nesta rodada.");
         const meters=5+(2*Number(c.attributes.vel||1)),retreat=/\b(recuo|recuar|fujo|fugir)\b/.test(lower);
         for(const otherId of ids.filter(id=>id!==message.author.id)) {
@@ -385,7 +421,7 @@ client.on("messageCreate", async message => {
           outcome="Bomba de fumaça utilizada. A área está encoberta para a próxima ação narrativa.";
         } else if(Number(tool.baseDamage||0)>0&&target) {
           const attack=d20()+Number(c.attributes.con||1),def=targetDefense(target,state,targetId,"physical",d20),margin=attack-def.total;
-          if(margin>0){const damage=Number(tool.baseDamage)+Math.floor(margin/3);target.current_pv=Math.max(0,target.current_pv-damage);modifiedTarget=true;outcome=tool.name+" acertou ("+attack+" vs "+def.total+"; "+def.mode+"). Dano: "+damage+" PV. Restam "+tool.quantity+".";}
+          if(margin>0){const damage=Number(tool.baseDamage)+Math.floor(margin/3),damageText=applyDamage(target,damage,def.mode);modifiedTarget=true;outcome=tool.name+" acertou ("+attack+" vs "+def.total+"; "+def.mode+"). "+damageText+" Restam "+tool.quantity+".";}
           else outcome=tool.name+" foi evitada. Restam "+tool.quantity+".";
         } else outcome="Utilizou "+tool.name+". "+(tool.consumable===false?"Item reutilizável.":"Restam "+tool.quantity+".");
       } else if(attackIntent) {
@@ -393,7 +429,7 @@ client.on("messageCreate", async message => {
         if(getDistance(state,message.author.id,targetId)>2)return message.reply("Armas corpo a corpo exigem até 2 metros. Distância atual: "+getDistance(state,message.author.id,targetId)+" m.");
         if(!actionCost(state,message.author.id,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
         const base=Number(weapon?.baseDamage||2),attack=d20()+Number(c.attributes.tai||1),def=targetDefense(target,state,targetId,"physical",d20),margin=attack-def.total;
-        if(margin>0){const damage=base+Math.floor(margin/3);target.current_pv=Math.max(0,target.current_pv-damage);modifiedTarget=true;outcome=(weapon?.name||"Ataque desarmado")+" acertou ("+attack+" vs "+def.total+"; "+def.mode+"). Dano: "+damage+" PV.";}
+        if(margin>0){const damage=base+Math.floor(margin/3),damageText=applyDamage(target,damage,def.mode);modifiedTarget=true;outcome=(weapon?.name||"Ataque desarmado")+" acertou ("+attack+" vs "+def.total+"; "+def.mode+"). "+damageText;}
         else outcome="Ataque evitado ("+attack+" vs "+def.total+"; "+def.mode+").";
       } else {
         if(!actionCost(state,message.author.id,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
