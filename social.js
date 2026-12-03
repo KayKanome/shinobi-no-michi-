@@ -661,6 +661,7 @@ export async function setupSocialInteractions(client, repository) {
               imageUrl,description:character.description,puppet:null,companion:null,missionsCompleted:0,lastTrainingAt:null,lastMissionAt:null};
             await repository.savePlayer(shinobi);
           } else {
+            shinobi.name=name;
             shinobi.imageUrl=imageUrl||shinobi.imageUrl||"";
             shinobi.description=character.description||shinobi.description||"";
             await repository.savePlayer(shinobi);
