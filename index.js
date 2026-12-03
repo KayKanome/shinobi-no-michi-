@@ -68,6 +68,21 @@ export function normalizeShinobiAttributes(player) {
   return player;
 }
 
+export const STARTER_INVENTORY = {
+  weapons: [
+    {id:"sword",name:"Espada de treino",baseDamage:3,quantity:1,consumable:false},
+    {id:"katana",name:"Katana de treino",baseDamage:4,quantity:1,consumable:false},
+    {id:"bo",name:"Bastão de treino",baseDamage:3,quantity:1,consumable:false}
+  ],
+  tools: [
+    {id:"kunai",name:"Kunai",baseDamage:2,range:30,quantity:5,consumable:true},
+    {id:"shuriken",name:"Shuriken",baseDamage:2,range:30,quantity:5,consumable:true},
+    {id:"smoke",name:"Bomba de fumaça",baseDamage:0,range:10,quantity:1,consumable:true},
+    {id:"wire",name:"Rolo de fios",baseDamage:0,range:10,quantity:1,consumable:false},
+    {id:"explosive-tag",name:"Selo explosivo",baseDamage:5,range:10,quantity:2,consumable:true}
+  ]
+};
+
 export const CLAN_KEY_ATTRIBUTE = {
   "Kazekage":"nin","Kaguya":"tai","Inuzuka":"vel","Nara":"gen","Hyūga":"per",
   "Uzumaki":"con","Uchiha":"gen","Senju":"con","Ōtsutsuki":"nin","Hatake":"vel",
@@ -99,7 +114,9 @@ export function createPlayer(id, name, now = new Date()) {
       {id:"elemental",name:"Projétil Elemental de Treino",rank:"D",element:"Variável",cost:3,baseDamage:4,range:20,actions:1,seals:["Cobra","Carneiro","Macaco"],effect:"Ataque elemental básico."}
     ],
     masteries: { ninjutsu: 0, genjutsu: 0, armas: 0, ferramentas: 0, armadilhas: 0, marionetes: 0 },
-    inventory: null,
+    inventory: structuredClone(STARTER_INVENTORY),
+    puppets: [],
+    activePuppetId: null,
     puppet: null,
     companion: null,
     missionsCompleted: 0,
