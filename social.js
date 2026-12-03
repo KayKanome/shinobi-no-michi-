@@ -448,6 +448,8 @@ export async function setupSocialInteractions(client, repository) {
   const commands = [
     new SlashCommandBuilder().setName("social").setDescription("Abre seu painel social privado."),
     new SlashCommandBuilder().setName("personagem").setDescription("Abre sua central privada de personagens e interpretação."),
+    new SlashCommandBuilder().setName("ficha-shinobi").setDescription("Publica sua ficha shinobi para consulta.")
+      .addUserOption(option=>option.setName("jogador").setDescription("Administração pode consultar outro jogador.").setRequired(false)),
     new SlashCommandBuilder().setName("mural").setDescription("Configura o canal do Mural da Vila.")
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
       .addSubcommand(sub => sub.setName("configurar").setDescription("Define onde a Momoka publicará recordes pessoais.")
@@ -536,6 +538,14 @@ export async function setupSocialInteractions(client, repository) {
           await interaction.deferReply({ ephemeral: true });
           const characters = await repository.getRpCharacters(interaction.user.id);
           return interaction.editReply(rpHomePanel(interaction.user.id, characters));
+        }
+        if (interaction.commandName === "ficha-shinobi") {
+          const requested=interaction.options.getUser("jogador")||interaction.user;
+          const isAdmin=interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)||interaction.memberPermissions?.has(PermissionFlagsBits.Administrator);
+          if(requested.id!==interaction.user.id&&!isAdmin)return interaction.reply({content:"Somente a administração pode consultar a ficha de outra pessoa.",ephemeral:true});
+          const player=await repository.getPlayer("discord:"+requested.id);
+          if(!player)return interaction.reply({content:"Esse jogador ainda não possui uma ficha shinobi.",ephemeral:true});
+          return interaction.reply({embeds:[shinobiPlayerEmbed(player)]});
         }
 
         if (Object.hasOwn(SOCIAL_COMMANDS, interaction.commandName)) {
