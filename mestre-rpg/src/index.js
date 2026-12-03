@@ -2,7 +2,7 @@ import http from "node:http";
 import { Client, GatewayIntentBits, Partials, ChannelType } from "discord.js";
 import pg from "pg";
 import { ATTRIBUTE_LABELS, STYLES, CLANS, SKILLS, normalize, resolveCheck, getSkillBonus, getClanBonus, formatCheck } from "./engine.js";
-import { ensureCombatSchema, createSession, combatEmbed, privateCombatEmbed, syncCombatSheet } from "./combat.js";
+import { ensureCombatSchema, createSession, combatEmbed, privateCombatEmbed, syncCombatSheet, saveCombatSheet } from "./combat.js";
 
 const { Pool } = pg;
 const token = process.env.MESTRE_DISCORD_TOKEN;
@@ -221,46 +221,72 @@ client.on("messageCreate", async message => {
   if (message.author.bot || !message.guildId) return;
   const content=message.content.trim();
   if (normalize(content).startsWith("!mestre") || normalize(content).startsWith("!renkage")) {
-    try { await handleCommand(message, content.split(/\s+/).slice(1)); }
-    catch (error) { console.error("Erro no comando:", error); await message.reply("Ocorreu um erro ao executar o comando. Confira os logs."); }
+    try { await handleCommand(message, content.split(/\\s+/).slice(1)); }
+    catch (error) { console.error("Erro no comando:",error); await message.reply("Ocorreu um erro ao executar o comando."); }
     return;
   }
-  // O mestre nunca interpreta conversa comum: somente RP: inicia uma ação.
-  if (!/^RP\s*:/i.test(content)) return;
+  if (!/^RP\\s*:/i.test(content)) return;
   const found=await pool.query("SELECT * FROM mestre_sessions WHERE channel_id=$1 AND active=TRUE",[message.channelId]).catch(()=>({rows:[]}));
   const session=found.rows[0];
   if(!session || !(session.player_ids||[]).includes(message.author.id)) return;
-  const actionText=content.replace(/^RP\s*:/i,"").trim();
-  if(!actionText) return message.reply("Depois de RP:, descreva a ação do seu personagem.");
+  const actionText=content.replace(/^RP\\s*:/i,"").trim();
+  if(!actionText) return message.reply("Depois de RP:, descreva a ação.");
   try {
-    const character=await getCharacter(message.guildId,message.author.id);
-    if(!character) return message.reply("Sua ficha não foi encontrada. Consulte a Momoka na área Personagem.");
-    const history=Array.isArray(session.state?.history)?session.state.history.slice(-12):[];
-    const context="Personagem: "+character.name+"; clã: "+character.clan+"; elemento: "+(character.element||"não definido")+
-      "; atributos: "+JSON.stringify(character.attributes)+"; PV: "+character.current_pv+"/"+character.max_pv+
-      "; CHK: "+character.current_chk+"/"+character.max_chk+"; inventário: "+JSON.stringify(character.inventory)+
-      "; jutsus: "+JSON.stringify(character.known_jutsus)+"; condições: "+JSON.stringify(character.conditions);
-    const prompt="Sessão: "+session.title+". Cenário: "+session.scenario+
-      ". Distância atual: "+(session.state?.distanceMeters??20)+" metros. Ações disponíveis: "+(character.combat_actions??3)+
-      ". Interprete apenas a ação declarada; não invente itens ou jutsus nem altere recursos sem regra explícita. "+
-      "Responda em JSON: narration, action_type, attribute, target_name, needs_opposed_check, base_damage, chk_cost, condition. Ação: "+actionText;
-    history.push({role:"user",content:prompt+" Contexto: "+context});
-    await message.channel.sendTyping();
-    const result=await callGM(history,context);
-    await message.reply({content:"**"+character.name+"**\n"+String(result.narration||"A ação foi registrada.").slice(0,1600),allowedMentions:{repliedUser:false}});
-    const refreshed=await syncCombatSheet(pool,message.guildId,message.author.id);
-    if(refreshed){
-      try { const user=await client.users.fetch(message.author.id); await user.send({embeds:[privateCombatEmbed(refreshed)]}); }
-      catch(dmError) { console.warn("Não foi possível atualizar ficha privada por DM:",dmError.message); }
+    const c=await syncCombatSheet(pool,message.guildId,message.author.id);
+    if(!c) return message.reply("Sua ficha não foi encontrada na Momoka.");
+    const state=session.state||{}, actions={...(state.actions||{})};
+    const remaining=Number(actions[message.author.id]??3);
+    if(remaining<1) return message.reply("Você já utilizou suas três ações neste turno.");
+    const lower=normalize(actionText), ids=session.player_ids||[], targetId=ids.find(id=>id!==message.author.id);
+    const target=targetId?await syncCombatSheet(pool,message.guildId,targetId):null;
+    const d20=()=>Math.floor(Math.random()*20)+1;
+    const j=(c.known_jutsus||[]).find(x=>lower.includes(normalize(typeof x==="string"?x:(x.name||x.id||""))));
+    let outcome="";
+    if(j){
+      const technique=typeof j==="string"?{name:j,cost:1,baseDamage:0,actions:1}:j;
+      const cost=Math.max(0,Number(technique.cost??1));
+      if(c.current_chk<cost)return message.reply("CHK insuficiente para "+technique.name+".");
+      c.current_chk-=cost; actions[message.author.id]=remaining-Math.max(1,Number(technique.actions||1));
+      const attack=d20()+Number(c.attributes.nin||1);
+      if(Number(technique.baseDamage||0)>0&&target){
+        const defense=d20()+Number(target.attributes.vel||1),margin=attack-defense;
+        if(margin>0){const damage=Number(technique.baseDamage)+Math.floor(margin/3);target.current_pv=Math.max(0,target.current_pv-damage);await saveCombatSheet(pool,target);outcome=technique.name+" acertou: "+attack+" vs "+defense;+" Dano: "+damage+" PV.";}
+        else outcome=technique.name+" foi evitado: "+attack+" vs "+defense+".";
+      }else outcome=technique.name+" executado. Custo "+cost+" CHK.";
+    } else {
+      const weapon=c.inventory?.weapons?.find(x=>lower.includes(normalize(x.name)));
+      const tool=c.inventory?.tools?.find(x=>lower.includes(normalize(x.name))&&Number(x.quantity)>0);
+      const attackIntent=/\\b(ataco|atacar|golpeio|golpear|acerto|chuto|soco|corto|cortar|arremesso|lanco|lanço)\\b/.test(lower);
+      const moveIntent=/\\b(corro|corre|avanço|avanco|aproximo|aproxima|recuo|recuar|fujo|fugir|movimento)\\b/.test(lower);
+      if(tool){tool.quantity-=1;outcome="Utilizou "+tool.name+". Restam "+tool.quantity+".";}
+      else if(attackIntent&&target){
+        const attack=d20()+Number(c.attributes.tai||1),defense=d20()+Number(target.attributes.vel||1),margin=attack-defense;
+        if(margin>0){const damage=Number(weapon?.baseDamage||2)+Math.floor(margin/3);target.current_pv=Math.max(0,target.current_pv-damage);await saveCombatSheet(pool,target);outcome="Ataque: "+attack+" vs "+defense+". Dano: "+damage+" PV.";}
+        else outcome="Ataque evitado: "+attack+" vs "+defense+".";
+      } else if(moveIntent){
+        const meters=5+(2*Number(c.attributes.vel||1));
+        state.distanceMeters=Math.max(0,Number(state.distanceMeters??20)-meters);
+        state.distanceCategory=state.distanceMeters<=2?"Corpo a corpo":state.distanceMeters<=10?"Curta":state.distanceMeters<=30?"Média":state.distanceMeters<=60?"Longa":"Muito longa";
+        outcome="Movimento de "+meters+" m. Distância agora: "+state.distanceMeters+" m ("+state.distanceCategory+").";
+      } else if(/\\b(defendo|bloqueio|esquivo|esquivar)\\b/.test(lower)){
+        if(!c.combat_reaction)return message.reply("Sua reação defensiva já foi usada nesta rodada.");
+        c.combat_reaction=false;outcome="Reação defensiva utilizada.";
+      } else outcome="Ação registrada: "+actionText.slice(0,400)+".";
+      actions[message.author.id]=remaining-1;
     }
-    history.push({role:"assistant",content:JSON.stringify(result)});
-    await pool.query("UPDATE mestre_sessions SET state=$1::jsonb,updated_at=NOW() WHERE channel_id=$2",[JSON.stringify({...session.state,history:history.slice(-14)}),message.channelId]);
-  } catch(error) {
-    console.error("Erro ao interpretar ação RP:",error);
-    await message.reply("Não consegui interpretar essa ação. A sessão continua salva; tente novamente com RP:.").catch(()=>{});
-  }
+    c.combat_actions=Math.max(0,Number(actions[message.author.id]??0));
+    await saveCombatSheet(pool,c);
+    state.actions=actions;
+    const hist=Array.isArray(state.history)?state.history:[];
+    hist.push({user_id:message.author.id,action:actionText,result:outcome,at:new Date().toISOString()});
+    state.history=hist.slice(-30);
+    await pool.query("UPDATE mestre_sessions SET state=$1::jsonb,updated_at=NOW() WHERE channel_id=$2",[JSON.stringify(state),message.channelId]);
+    await message.reply("**"+c.name+"**\n"+outcome+"\nAções restantes: "+c.combat_actions+"/3.");
+    const fresh=await syncCombatSheet(pool,message.guildId,message.author.id);
+    try{await (await client.users.fetch(message.author.id)).send({embeds:[privateCombatEmbed(fresh)]});}catch(e){console.warn("DM privada indisponível:",e.message);}
+    if(targetId&&target){const freshTarget=await syncCombatSheet(pool,message.guildId,targetId);try{await (await client.users.fetch(targetId)).send({embeds:[privateCombatEmbed(freshTarget)]});}catch(e){console.warn("DM do alvo indisponível:",e.message);}}
+  }catch(error){console.error("Erro ao resolver RP:",error);await message.reply("Não consegui resolver a ação. Nenhuma alteração foi confirmada.");}
 });
-
 const server = http.createServer((req, res) => {
   if (req.url === "/health") {
     res.writeHead(200, { "content-type": "application/json" });
