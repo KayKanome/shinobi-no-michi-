@@ -343,7 +343,7 @@ function shinobiPlayerEmbed(player) {
       {name:"Clã • Nível • Patente",value:[player.clan||"Sem clã","Nv. "+(player.level||1),player.rank||"Estudante"].join(" • ")},
       {name:"Estilo principal",value:player.style||"Não definido",inline:true},
       {name:"Elemento",value:player.element||"Não sorteado",inline:true},
-      {name:"Atributos",value:Object.entries(attrs).map(([k,v])=>k+": **"+v+"**").join("\\n").slice(0,1000)},
+      {name:"Atributos",value:Object.entries({tai:"TAI",nin:"NIN",gen:"GEN",con:"CON",vel:"VEL",per:"PER"}).map(([k,label])=>label+": **"+(attrs[k]??1)+"**").join("\n").slice(0,1000)},
       {name:"Maestrias",value:Object.entries({ninjutsu:"Ninjutsu",genjutsu:"Genjutsu",armas:"Armas",ferramentas:"Ferramentas",armadilhas:"Armadilhas",marionetes:"Marionetes"}).map(([k,label])=>label+": "+(masters[k]||0)+"/50").join("\\n")},
       {name:"Jutsus conhecidos",value:(player.knownJutsus||[]).map(j=>typeof j==="string"?j:j.name).join(", ").slice(0,1000)||"Nenhum cadastrado"},
       {name:"Pontos de atributo",value:String(player.attributePoints??0),inline:true}
@@ -351,7 +351,7 @@ function shinobiPlayerEmbed(player) {
 }
 
 function shinobiSheetControls(ownerId,player) {
-  const attrs={forca:"Força",agilidade:"Agilidade",vitalidade:"Vitalidade",inteligencia:"Inteligência",percepcao:"Percepção",controleChakra:"Controle de Chakra"};
+  const attrs={tai:"TAI — Taijutsu",nin:"NIN — Ninjutsu",gen:"GEN — Genjutsu",con:"CON — Constituição",vel:"VEL — Velocidade",per:"PER — Percepção"};
   const buttons=new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("rp:clanroll:"+ownerId).setLabel("Sortear clã").setEmoji("🎲").setStyle(ButtonStyle.Primary).setDisabled(Boolean(player.clan&&player.clan!=="Sem clã")),
     new ButtonBuilder().setCustomId("rp:elementroll:"+ownerId).setLabel("Sortear elemento").setEmoji("🌪️").setStyle(ButtonStyle.Success).setDisabled(Boolean(player.element))
@@ -574,7 +574,7 @@ export async function setupSocialInteractions(client, repository) {
           const player=await repository.getPlayer("discord:"+ownerId);
           if(!player) return interaction.reply({content:"Sua ficha shinobi não foi encontrada.",ephemeral:true});
           const attribute=parts[2], amount=Number(interaction.fields.getTextInputValue("amount"));
-          const keys=["forca","agilidade","vitalidade","inteligencia","percepcao","controleChakra"];
+          const keys=["tai","nin","gen","con","vel","per"];
           if(!keys.includes(attribute)||!Number.isInteger(amount)||amount<1||amount>Number(player.attributePoints||0)) return interaction.reply({content:"Quantidade ou atributo inválido. Confira seus pontos disponíveis na ficha.",ephemeral:true});
           const current=Number(player.attributes?.[attribute]??1);
           if(current+amount>10) return interaction.reply({content:"O limite de cada atributo no teste é 10.",ephemeral:true});
@@ -656,7 +656,7 @@ export async function setupSocialInteractions(client, repository) {
           let shinobi=await repository.getPlayer(playerId);
           if(!shinobi){
             shinobi={id:playerId,name,village:"Konohagakure",clan:"Sem clã",rank:"Estudante",level:1,xp:0,ryos:100,chakra:100,maxChakra:100,style:null,
-              attributes:{forca:1,agilidade:1,vitalidade:1,inteligencia:1,percepcao:1,controleChakra:1},attributePoints:6,
+              attributes:{tai:1,nin:1,gen:1,con:1,vel:1,per:1},attributeSchemaVersion:2,attributePoints:6,
               element:null,knownJutsus:[],masteries:{ninjutsu:0,genjutsu:0,armas:0,ferramentas:0,armadilhas:0,marionetes:0},inventory:null,
               imageUrl,description:character.description,puppet:null,companion:null,missionsCompleted:0,lastTrainingAt:null,lastMissionAt:null};
             await repository.savePlayer(shinobi);
