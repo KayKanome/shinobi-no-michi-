@@ -346,8 +346,9 @@ function shinobiPlayerEmbed(player) {
       {name:"Atributos",value:Object.entries({tai:"TAI",nin:"NIN",gen:"GEN",con:"CON",vel:"VEL",per:"PER"}).map(([k,label])=>label+": **"+(attrs[k]??1)+"**").join("\n").slice(0,1000)},
       {name:"Maestrias",value:Object.entries({ninjutsu:"Ninjutsu",genjutsu:"Genjutsu",armas:"Armas",ferramentas:"Ferramentas",armadilhas:"Armadilhas",marionetes:"Marionetes"}).map(([k,label])=>label+": "+(masters[k]||0)+"/50").join("\\n")},
       {name:"Jutsus conhecidos",value:(player.knownJutsus||[]).map(j=>typeof j==="string"?j:j.name).join(", ").slice(0,1000)||"Nenhum cadastrado"},
-      {name:"Pontos de atributo",value:String(player.attributePoints??0),inline:true}
-    ).setFooter({text:"Use os botões para sortear clã/elemento; seus dados serão sincronizados pelo Renkage."});
+      {name:"Pontos de atributo",value:String(player.attributePoints??0),inline:true},
+      {name:"Marionete ativa",value:(player.puppets||[]).find(p=>p.id===player.activePuppetId)?(()=>{const p=player.puppets.find(x=>x.id===player.activePuppetId);return p.name+" — "+p.integrity+"/100 • "+(p.equipped||[]).length+"/"+p.slots+" compartimentos";})():"Nenhuma",inline:true}
+    ).setFooter({text:"Use os botões para sortear clã, especialização e elemento; os dados são sincronizados pelo Renkage."});
 }
 
 function shinobiSheetControls(ownerId,player) {
