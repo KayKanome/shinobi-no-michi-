@@ -165,7 +165,7 @@ export async function syncCombatSheet(pool,guildId,userId) {
 export async function saveCombatSheet(pool,c) {
   await pool.query("INSERT INTO mestre_combat_sheets(guild_id,user_id,data,updated_at) VALUES($1,$2,$3::jsonb,NOW()) ON CONFLICT(guild_id,user_id) DO UPDATE SET data=EXCLUDED.data,updated_at=NOW()",[c.guild_id,c.user_id,JSON.stringify(c)]);
   if(Array.isArray(c.puppets)) {
-    await pool.query("UPDATE shinobi_players SET data=jsonb_set(jsonb_set(data,'{puppets}',$2::jsonb,TRUE),'{activePuppetId}',COALESCE(to_jsonb($3::text),'null'::jsonb),TRUE),updated_at=NOW() WHERE id=$1",["discord:"+c.user_id,JSON.stringify(c.puppets),c.active_puppet_id||null]);
+    await pool.query("UPDATE shinobi_players SET data=jsonb_set(jsonb_set(jsonb_set(data,'{puppets}',$2::jsonb,TRUE),'{activePuppetId}',COALESCE(to_jsonb($3::text),'null'::jsonb),TRUE),'{masteries}',$4::jsonb,TRUE),updated_at=NOW() WHERE id=$1",["discord:"+c.user_id,JSON.stringify(c.puppets),c.active_puppet_id||null,JSON.stringify(c.masteries||{})]);
   }
   return c;
 }
