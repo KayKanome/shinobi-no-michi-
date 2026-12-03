@@ -675,8 +675,11 @@ export async function setupSocialInteractions(client, repository) {
               {id:"henge",name:"Henge no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:0,actions:1,seals:["Cão","Javali","Carneiro"],effect:"Transformação de aparência."},
               {id:"kawarimi",name:"Kawarimi no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:0,actions:1,seals:["Boi","Cão","Cobra"],effect:"Técnica defensiva."},
               {id:"elemental",name:"Projétil Elemental de Treino",rank:"D",element:"Variável",cost:3,baseDamage:4,range:20,actions:1,seals:["Cobra","Carneiro","Macaco"],effect:"Ataque elemental básico."}
-            ],masteries:{ninjutsu:0,genjutsu:0,armas:0,ferramentas:0,armadilhas:0,marionetes:0},inventory:null,
-              imageUrl,description:character.description,puppet:null,companion:null,missionsCompleted:0,lastTrainingAt:null,lastMissionAt:null};
+            ],masteries:{ninjutsu:0,genjutsu:0,armas:0,ferramentas:0,armadilhas:0,marionetes:0},inventory:{
+                weapons:[{id:"sword",name:"Espada de treino",baseDamage:3,quantity:1,consumable:false},{id:"katana",name:"Katana de treino",baseDamage:4,quantity:1,consumable:false},{id:"bo",name:"Bastão de treino",baseDamage:3,quantity:1,consumable:false}],
+                tools:[{id:"kunai",name:"Kunai",baseDamage:2,range:30,quantity:5,consumable:true},{id:"shuriken",name:"Shuriken",baseDamage:2,range:30,quantity:5,consumable:true},{id:"smoke",name:"Bomba de fumaça",baseDamage:0,range:10,quantity:1,consumable:true},{id:"wire",name:"Rolo de fios",baseDamage:0,range:10,quantity:1,consumable:false},{id:"explosive-tag",name:"Selo explosivo",baseDamage:5,range:10,quantity:2,consumable:true}]
+              },
+              imageUrl,description:character.description,puppet:null,puppets:[],activePuppetId:null,companion:null,missionsCompleted:0,lastTrainingAt:null,lastMissionAt:null};
             await repository.savePlayer(shinobi);
           } else {
             shinobi.name=name;
