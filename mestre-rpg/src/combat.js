@@ -181,11 +181,13 @@ export async function createSession(pool,{channelId,guildId,title,scenario,owner
     if(!c.clan||c.clan==="Sem clã"||!c.primary_style)throw new Error("Todos precisam sortear o clã e a especialização na ficha shinobi da Momoka antes da sessão.");
     chars.push(c);
   }
+  const initiative=chars.map(character=>({user_id:character.user_id,total:Math.floor(Math.random()*20)+1+Number(character.attributes?.vel||1)})).sort((a,b)=>b.total-a.total);
   const state={
-    round:1,actions:Object.fromEntries(ids.map(id=>[id,3])),
+    round:1,turnOrder:initiative.map(x=>x.user_id),turnIndex:0,initiative,
+    actions:Object.fromEntries(ids.map(id=>[id,3])),
     reactions:Object.fromEntries(ids.map(id=>[id,true])),
     distances:Object.fromEntries(ids.flatMap((a,i)=>ids.slice(i+1).map(b=>[pairKey(a,b),20]))),
-    traps:[],history:[],aiHistory:[]
+    traps:[],history:[],aiHistory:[],masteryAwards:{}
   };
   await pool.query(`INSERT INTO mestre_sessions(channel_id,guild_id,title,scenario,player_ids,state,active,owner_id)
     VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,TRUE,$7)
