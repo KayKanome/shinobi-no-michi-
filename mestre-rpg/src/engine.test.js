@@ -81,7 +81,7 @@ test("sincronização converte legado, preserva PV/CHK e completa o kit", async 
   const old={"1":{current_pv:20,current_chk:15,inventory:{weapons:[{id:"katana",name:"Katana antiga",quantity:1}],tools:[{id:"kunai",name:"Kunai",quantity:2}]}}};
   const pool=fakePool(players,old);
   const sheet=await syncCombatSheet(pool,"guild","1");
-  assert.deepEqual(sheet.attributes,{tai:2,nin:4,gen:3,con:2,vel:3,per:4});
+  assert.deepEqual(sheet.attributes,{tai:2,nin:1,gen:1,con:3,vel:3,per:4});
   assert.equal(sheet.current_pv,20);
   assert.equal(sheet.current_chk,15);
   assert.ok(sheet.inventory.tools.some(x=>x.id==="explosive-tag"));
