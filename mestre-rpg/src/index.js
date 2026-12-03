@@ -75,7 +75,8 @@ async function handleSlashCommand(interaction) {
     const canManage = interaction.memberPermissions?.has("ManageGuild") || interaction.memberPermissions?.has("Administrator");
     if (current.owner_id && current.owner_id !== interaction.user.id && !canManage) return interaction.reply({ content: "Apenas quem iniciou a campanha ou a administração pode encerrá-la.", ephemeral: true });
     await pool.query("UPDATE mestre_campaigns SET active=FALSE,updated_at=NOW() WHERE channel_id=$1", [interaction.channelId]);
-    return interaction.reply({ content: "Campanha encerrada neste canal. O histórico permanece salvo." });
+    await pool.query("UPDATE mestre_sessions SET active=FALSE,updated_at=NOW() WHERE channel_id=$1", [interaction.channelId]);
+    return interaction.reply({ content: "Sessão encerrada neste canal. O histórico permanece salvo." });
   }
   if (name === "teste") {
     const rawSkill = normalize(interaction.options.getString("pericia", true)).replace(/ /g, "");
@@ -99,7 +100,6 @@ async function handleSlashCommand(interaction) {
     try {
       const chars=await createSession(pool,{channelId:interaction.channelId,guildId:interaction.guildId,title,scenario,ownerId:interaction.user.id,playerIds:ids});
       await pool.query("UPDATE mestre_campaigns SET active=FALSE,updated_at=NOW() WHERE channel_id=$1",[interaction.channelId]);
-      await pool.query("UPDATE mestre_sessions SET active=FALSE,updated_at=NOW() WHERE channel_id=$1",[interaction.channelId]);
       const dmResults=await Promise.allSettled(chars.map(async character=>{
         const user=await client.users.fetch(character.user_id);
         await user.send({content:"🔒 Sua ficha de combate privada para **"+title+"** está pronta. Use /ficha-combate para consultá-la novamente.",embeds:[privateCombatEmbed(character)]});
@@ -191,7 +191,8 @@ async function handleCommand(message, args) {
       return message.reply("Apenas quem iniciou a campanha ou a administração pode encerrá-la.");
     }
     await pool.query("UPDATE mestre_campaigns SET active=FALSE,updated_at=NOW() WHERE channel_id=$1", [message.channelId]);
-    return message.reply("Campanha encerrada neste canal. O histórico permanece salvo.");
+    await pool.query("UPDATE mestre_sessions SET active=FALSE,updated_at=NOW() WHERE channel_id=$1", [message.channelId]);
+    return message.reply("Sessão encerrada neste canal. O histórico permanece salvo.");
   }
   if (sub === "personagem-antigo") {
     const fields = args.slice(1).join(" ").split(";").map(value => value.trim());
