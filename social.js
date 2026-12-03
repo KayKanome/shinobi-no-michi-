@@ -363,35 +363,52 @@ function shinobiPlayerEmbed(player, portraitUrl = null) {
     armadilhas: "Armadilhas",
     marionetes: "Marionetes"
   };
-  const progressBar = value => {
+  const bar = (value, max, width = 12) => {
+    const current = Math.max(0, Math.min(max, Number(value) || 0));
+    const filled = Math.round((current / max) * width);
+    return "▰".repeat(filled) + "▱".repeat(width - filled);
+  };
+  const masteryBar = value => {
     const points = Math.max(0, Math.min(50, Number(value) || 0));
-    const filled = Math.round(points / 10);
-    return "▰".repeat(filled) + "▱".repeat(10 - filled) + "  " + points + "/50";
+    return bar(points, 50, 8) + "  **" + points + "/50**";
   };
   const activePuppet = (player.puppets || []).find(p => p.id === player.activePuppetId);
+  const level = Math.max(1, Number(player.level) || 1);
+  const xp = Math.max(0, Number(player.xp) || 0);
+  const xpGoal = level * 100;
+  const hpMax = 30 + (5 * level) + (5 * (Number(attrs.tai) || 1));
+  const chakraMax = 20 + (5 * level) + (5 * (Number(attrs.con) || 1));
+  const jutsus = (player.knownJutsus || [])
+    .map(j => typeof j === "string" ? j : j.name)
+    .filter(Boolean);
   const embed = new EmbedBuilder()
-    .setColor(0x26364A)
-    .setTitle("🥷  " + player.name)
-    .setDescription("**FICHA SHINOBI**  ·  " + (player.village || "Dawnagakure") + "\nSua jornada, suas técnicas e sua evolução.")
+    .setColor(0x344B63)
+    .setAuthor({ name: "DAWNAGAKURE  •  REGISTRO SHINOBI" })
+    .setTitle("⚔️ " + player.name)
+    .setDescription(
+      "**" + (player.clan || "Sem clã") + "**  ·  " + (player.style || "Especialização pendente") +
+      "\n" + (player.village || "Dawnagakure") + "  /  " + (player.rank || "Estudante") +
+      "\n*Ficha de personagem • Shinobi no Michi*"
+    )
     .addFields(
-      { name: "🏯 CLÃ", value: "**" + (player.clan || "Sem clã") + "**", inline: true },
-      { name: "⭐ NÍVEL", value: "**" + (player.level || 1) + "**", inline: true },
-      { name: "🎖️ PATENTE", value: "**" + (player.rank || "Estudante") + "**", inline: true },
-      { name: "🎴 ESPECIALIZAÇÃO", value: player.style || "Ainda não sorteada", inline: true },
-      { name: "🌪️ ELEMENTO", value: player.element || "Não sorteado", inline: true },
-      { name: "✨ PONTOS LIVRES", value: "**" + (player.attributePoints ?? 0) + "**", inline: true },
+      { name: "✦ PROGRESSÃO", value: "**NÍVEL " + level + "**  ·  " + (player.rank || "Estudante") + "\n" + bar(xp, xpGoal) + "  " + xp + "/" + xpGoal + " XP\nPontos livres: **" + (player.attributePoints ?? 0) + "**", inline: false },
+      { name: "🏯 CLÃ", value: "**" + (player.clan || "Não definido") + "**", inline: true },
+      { name: "🎴 ESPECIALIZAÇÃO", value: "**" + (player.style || "Pendente") + "**", inline: true },
+      { name: "🌪️ NATUREZA", value: "**" + (player.element || "Pendente") + "**", inline: true },
       { name: "⚔️ TAI", value: "**" + (attrs.tai ?? 1) + "**\nTaijutsu", inline: true },
       { name: "🌀 NIN", value: "**" + (attrs.nin ?? 1) + "**\nNinjutsu", inline: true },
       { name: "🪞 GEN", value: "**" + (attrs.gen ?? 1) + "**\nGenjutsu", inline: true },
       { name: "🔷 CON", value: "**" + (attrs.con ?? 1) + "**\nControle de Chakra", inline: true },
       { name: "💨 VEL", value: "**" + (attrs.vel ?? 1) + "**\nVelocidade", inline: true },
       { name: "👁️ PER", value: "**" + (attrs.per ?? 1) + "**\nPercepção", inline: true },
-      { name: "📈 MAESTRIAS", value: Object.entries(masteryLabels).map(([key, label]) => "**" + label + "**\n" + progressBar(masters[key])).join("\n\n"), inline: false },
-      { name: "📜 JUTSUS CONHECIDOS", value: (player.knownJutsus || []).map(j => typeof j === "string" ? j : j.name).filter(Boolean).join("  ·  ").slice(0, 1000) || "Nenhum jutsu cadastrado", inline: false },
-      { name: "🪆 MARIONETE ATIVA", value: activePuppet ? "**" + activePuppet.name + "**\nIntegridade: " + (activePuppet.integrity ?? 100) + "/100  ·  Compartimentos: " + (activePuppet.equipped || []).length + "/" + (activePuppet.slots || 2) : "Nenhuma", inline: true }
+      { name: "❤️ VITALIDADE", value: "**" + hpMax + " PV**\n" + bar(hpMax, hpMax), inline: true },
+      { name: "🔹 CHAKRA", value: "**" + chakraMax + " CHK**\n" + bar(chakraMax, chakraMax), inline: true },
+      { name: "📚 MAESTRIAS", value: Object.entries(masteryLabels).map(([key, label]) => "**" + label + "**  " + masteryBar(masters[key])).join("\n"), inline: false },
+      { name: "📜 TÉCNICAS CONHECIDAS", value: jutsus.length ? jutsus.slice(0, 12).map(name => "・" + name).join("\n") : "Nenhuma técnica registrada.", inline: true },
+      { name: "🪆 MARIONETE", value: activePuppet ? "**" + activePuppet.name + "**\nIntegridade: " + (activePuppet.integrity ?? 100) + "/100\nCompartimentos: " + (activePuppet.equipped || []).length + "/" + (activePuppet.slots || 2) : "Nenhuma marionete ativa.", inline: true }
     )
-    .setFooter({ text: "Shinobi no Michi  •  Ficha principal sincronizada com Renkage" });
-  if (portraitUrl) embed.setThumbnail(portraitUrl);
+    .setFooter({ text: "SHINOBI NO MICHI  •  Ficha pública | Combate permanece privado" });
+  if (portraitUrl) embed.setImage(portraitUrl);
   return embed;
 }
 function shinobiSheetControls(ownerId,player) {
