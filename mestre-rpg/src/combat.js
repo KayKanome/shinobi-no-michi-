@@ -1,27 +1,30 @@
 import { EmbedBuilder } from "discord.js";
+import { ATTRIBUTE_LABELS, normalize } from "./engine.js";
 
 export const TEST_KIT = {
   jutsus: [
-    {id:"bunshin",name:"Bunshin no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:10,actions:1,seals:["Bode","Carneiro"],effect:"Cria uma imagem ilusória simples; não causa dano."},
-    {id:"henge",name:"Henge no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:0,actions:1,seals:["Cão","Javali","Carneiro"],effect:"Altera temporariamente a aparência."},
-    {id:"kawarimi",name:"Kawarimi no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:0,actions:1,seals:["Boi","Cão","Cobra"],effect:"Técnica defensiva; exige reação disponível e substituição plausível."},
-    {id:"elemental",name:"Projétil Elemental de Treino",rank:"D",element:"Variável",cost:3,baseDamage:4,range:20,actions:1,seals:["Cobra","Carneiro","Macaco"],effect:"Ataque elemental básico de treino."}
+    {id:"bunshin",name:"Bunshin no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:10,actions:1,seals:["Bode","Carneiro"],effect:"Imagem ilusória simples.",type:"utility"},
+    {id:"henge",name:"Henge no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:0,actions:1,seals:["Cão","Javali","Carneiro"],effect:"Transformação de aparência.",type:"utility"},
+    {id:"kawarimi",name:"Kawarimi no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:0,actions:1,seals:["Boi","Cão","Cobra"],effect:"Técnica defensiva.",type:"defense"},
+    {id:"elemental",name:"Projétil Elemental de Treino",rank:"D",element:"Variável",cost:3,baseDamage:4,range:20,actions:1,seals:["Cobra","Carneiro","Macaco"],effect:"Ataque elemental básico.",type:"ninjutsu"}
   ],
   weapons: [
-    {id:"sword",name:"Espada de treino",category:"Arma",range:"Corpo a corpo",baseDamage:3,quantity:1},
-    {id:"katana",name:"Katana de treino",category:"Arma",range:"Corpo a corpo",baseDamage:4,quantity:1},
-    {id:"bo",name:"Bastão de treino",category:"Arma",range:"Corpo a corpo",baseDamage:3,quantity:1}
+    {id:"sword",name:"Espada de treino",category:"Arma",range:2,baseDamage:3,quantity:1,consumable:false},
+    {id:"katana",name:"Katana de treino",category:"Arma",range:2,baseDamage:4,quantity:1,consumable:false},
+    {id:"bo",name:"Bastão de treino",category:"Arma",range:2,baseDamage:3,quantity:1,consumable:false}
   ],
   tools: [
-    {id:"kunai",name:"Kunai",category:"Ferramenta",range:"Curta/média",baseDamage:2,quantity:5},
-    {id:"shuriken",name:"Shuriken",category:"Ferramenta",range:"Curta/média",baseDamage:2,quantity:5},
-    {id:"smoke",name:"Bomba de fumaça",category:"Ferramenta",range:"Curta",baseDamage:0,quantity:1,effect:"Cria cobertura narrativa; não causa dano."},
-    {id:"wire",name:"Rolo de fios",category:"Ferramenta",range:"Curta",baseDamage:0,quantity:1,effect:"Permite preparar armadilhas fictícias simples com ação e teste."}
+    {id:"kunai",name:"Kunai",category:"Ferramenta",range:30,baseDamage:2,quantity:5,consumable:true},
+    {id:"shuriken",name:"Shuriken",category:"Ferramenta",range:30,baseDamage:2,quantity:5,consumable:true},
+    {id:"smoke",name:"Bomba de fumaça",category:"Ferramenta",range:10,baseDamage:0,quantity:1,consumable:true,effect:"Cria cobertura narrativa."},
+    {id:"wire",name:"Rolo de fios",category:"Ferramenta",range:10,baseDamage:0,quantity:1,consumable:false,effect:"Permite preparar uma armadilha fictícia."},
+    {id:"explosive-tag",name:"Selo explosivo",category:"Ferramenta",range:10,baseDamage:5,quantity:2,consumable:true,effect:"Ferramenta fictícia de jutsu."}
   ]
 };
 
 const num=(v,f=1)=>Number.isFinite(Number(v))?Number(v):f;
 const pick=(obj,keys,fallback=1)=>{for(const k of keys)if(obj?.[k]!==undefined&&obj?.[k]!==null)return num(obj[k],fallback);return fallback;};
+const pairKey=(a,b)=>[String(a),String(b)].sort().join(":");
 
 export async function ensureCombatSchema(pool) {
   await pool.query(`
@@ -53,14 +56,22 @@ export async function ensureCombatSchema(pool) {
 }
 
 export function starterKit(element) {
-  return {weapons:structuredClone(TEST_KIT.weapons),tools:structuredClone(TEST_KIT.tools),
-    jutsus:TEST_KIT.jutsus.map(j=>({...j,element:j.element==="Variável"?(element||"Neutro"):j.element}))};
+  return {
+    weapons:structuredClone(TEST_KIT.weapons),
+    tools:structuredClone(TEST_KIT.tools),
+    jutsus:TEST_KIT.jutsus.map(j=>({...j,element:j.element==="Variável"?(element||"Neutro"):j.element}))
+  };
 }
 
 export function calculateResources(attributes,level=1) {
   const tai=pick(attributes,["tai","TAI","forca","força"]);
   const con=pick(attributes,["con","CON","controleChakra","controlechakra"]);
   return {maxPv:30+5*num(level)+5*tai,maxChk:20+5*num(level)+5*con};
+}
+
+export function distanceCategory(meters) {
+  const d=Math.max(0,num(meters,0));
+  return d<=2?"Corpo a corpo":d<=10?"Curta":d<=30?"Média":d<=60?"Longa":"Muito longa";
 }
 
 export function resourceBar(current,max,kind="pv") {
@@ -80,12 +91,12 @@ export function combatEmbed(session) {
 
 export function privateCombatEmbed(c) {
   const e=new EmbedBuilder().setColor(0xB85C38).setTitle("🥷 FICHA DE COMBATE — "+c.name)
-    .setDescription("🔒 Ficha privada. Atualizada a partir do cadastro principal da Momoka.")
+    .setDescription("🔒 Ficha privada. Sincronizada com a ficha principal da Momoka.")
     .addFields(
-      {name:"Clã • Nível • Estilo",value:[c.clan,"Nível "+c.level,c.primary_style].join(" • ")},
+      {name:"Clã • Nível • Especialização",value:[c.clan,"Nível "+c.level,c.primary_style].join(" • ")},
       {name:"❤️ PV",value:c.current_pv+"/"+c.max_pv+"\n"+resourceBar(c.current_pv,c.max_pv,"pv"),inline:true},
       {name:"🔵 CHK",value:c.current_chk+"/"+c.max_chk+"\n"+resourceBar(c.current_chk,c.max_chk,"chk"),inline:true},
-      {name:"🧬 Atributos",value:Object.entries(c.attributes||{}).map(([k,v])=>k.toUpperCase()+": "+v).join(" • ").slice(0,1000)},
+      {name:"🧬 Atributos",value:Object.entries(c.attributes||{}).map(([k,v])=>(ATTRIBUTE_LABELS[k]||k)+": "+v).join("\n").slice(0,1000)},
       {name:"✨ Elemento",value:c.element||"Não definido",inline:true},
       {name:"📈 Maestrias",value:Object.entries(c.masteries||{}).map(([k,v])=>k+": "+(typeof v==="object"?(v.stage||v.level||"Iniciante"):v)).join("\n").slice(0,1000)||"Iniciante em todas",inline:true},
       {name:"📜 Jutsus",value:(c.known_jutsus||[]).map(j=>typeof j==="string"?j:j.name).join(", ").slice(0,1000)||"Nenhum"},
@@ -97,17 +108,16 @@ export function privateCombatEmbed(c) {
   return e.setFooter({text:"Somente você recebe esta ficha por mensagem privada."});
 }
 
-// Momoka é a fonte oficial. O estado de combate (PV/CHK atuais e condições) é preservado aqui.
+// Momoka é a fonte oficial. Estado transitório de combate é mantido no Renkage.
 export async function syncCombatSheet(pool,guildId,userId) {
   const source=await pool.query("SELECT data FROM shinobi_players WHERE id=$1",["discord:"+userId]);
   if(!source.rowCount)return null;
-  const p=source.rows[0].data||{};
-  const attrs=p.attributes||{};
+  const p=source.rows[0].data||{},attrs=p.attributes||{};
   const mapped={
     tai:pick(attrs,["tai","TAI","forca","força"]),
-    nin:pick(attrs,["nin","NIN","ninjutsu"]),
-    gen:pick(attrs,["gen","GEN","genjutsu"]),
-    con:pick(attrs,["con","CON","controleChakra","controlechakra"]),
+    nin:pick(attrs,["nin","NIN","inteligencia","inteligência","ninjutsu"]),
+    gen:pick(attrs,["gen","GEN","controleChakra","controlechakra","genjutsu"]),
+    con:pick(attrs,["con","CON","vitalidade"]),
     vel:pick(attrs,["vel","VEL","agilidade"]),
     per:pick(attrs,["per","PER","percepcao","percepção"])
   };
@@ -117,18 +127,21 @@ export async function syncCombatSheet(pool,guildId,userId) {
   const element=p.element||p.naturezaChakra||p.chakraNature||old.element||null;
   const kit=starterKit(element);
   const supplied=p.inventory||p.inventario||{};
+  const sourceWeapons=Array.isArray(supplied.weapons)?supplied.weapons:(Array.isArray(supplied.armas)?supplied.armas:null);
+  const sourceTools=Array.isArray(supplied.tools)?supplied.tools:(Array.isArray(supplied.ferramentas)?supplied.ferramentas:null);
   const inventory={
-    weapons:Array.isArray(supplied.weapons)?supplied.weapons:(Array.isArray(supplied.armas)?supplied.armas:(old.inventory?.weapons?.length?old.inventory.weapons:kit.weapons)),
-    tools:Array.isArray(supplied.tools)?supplied.tools:(Array.isArray(supplied.ferramentas)?supplied.ferramentas:(old.inventory?.tools?.length?old.inventory.tools:kit.tools))
+    weapons:sourceWeapons?.length?sourceWeapons:(old.inventory?.weapons?.length?old.inventory.weapons:kit.weapons),
+    tools:sourceTools?.length?sourceTools:(old.inventory?.tools?.length?old.inventory.tools:kit.tools)
   };
   const learned=p.knownJutsus||p.known_jutsus||p.jutsus;
-  const baseJutsus=Array.isArray(learned)?learned:kit.jutsus;
-  const jutsus=[...kit.jutsus,...baseJutsus].filter((j,i,a)=>a.findIndex(x=>(x.id||x.name||x)===(j.id||j.name||j))===i);
+  const suppliedJutsus=Array.isArray(learned)?learned:[];
+  const jutsus=[...kit.jutsus,...suppliedJutsus].filter((j,i,a)=>a.findIndex(x=>(x.id||x.name||x)===(j.id||j.name||j))===i);
   const next={
-    guild_id:guildId,user_id:userId,name:p.name||p.nome||old.name||"Shinobi",clan:p.clan||p.cla||"Sem clã",
-    primary_style:p.style||p.primary_style||p.estilo||old.primary_style||"Ninjutsu",level,rank:p.rank||p.classificacao||"Estudante",
-    element,image_url:p.imageUrl||p.image_url||p.imagem||"",description:p.description||p.descricao||"",
-    attributes:mapped,masteries:p.masteries||p.maestrias||p.mastery||old.masteries||{},
+    guild_id:guildId,user_id:userId,name:p.name||p.nome||old.name||"Shinobi",
+    clan:p.clan||p.cla||"Sem clã",primary_style:p.style||p.primary_style||p.estilo||old.primary_style||null,
+    level,rank:p.rank||p.classificacao||"Estudante",element,
+    image_url:p.imageUrl||p.image_url||p.imagem||"",description:p.description||p.descricao||"",
+    attributes:mapped,masteries:p.masteries||p.maestrias||p.mastery||{},
     max_pv:resource.maxPv,max_chk:resource.maxChk,
     current_pv:Math.min(resource.maxPv,old.current_pv??resource.maxPv),
     current_chk:Math.min(resource.maxChk,old.current_chk??resource.maxChk),
@@ -145,13 +158,28 @@ export async function saveCombatSheet(pool,c) {
 }
 
 export async function createSession(pool,{channelId,guildId,title,scenario,ownerId,playerIds}) {
+  const ids=[...new Set(playerIds||[])];
+  if(ids.length<2||ids.length>4)throw new Error("Uma sessão precisa ter de 2 a 4 jogadores diferentes.");
+  if(!ids.includes(ownerId))throw new Error("Quem iniciou a sessão também precisa participar.");
   const chars=[];
-  for(const userId of playerIds){const c=await syncCombatSheet(pool,guildId,userId);if(!c)throw new Error("Todos os participantes precisam ter personagem cadastrado no painel Personagem da Momoka.");chars.push(c);}
-  const state={distanceMeters:20,distanceCategory:"Média",round:1,turnIndex:0,actions:Object.fromEntries(playerIds.map(id=>[id,3])),reactions:Object.fromEntries(playerIds.map(id=>[id,true])),history:[]};
+  for(const userId of ids){
+    const c=await syncCombatSheet(pool,guildId,userId);
+    if(!c)throw new Error("Todos precisam ter uma ficha shinobi na Momoka.");
+    if(!c.clan||c.clan==="Sem clã"||!c.primary_style)throw new Error("Todos precisam sortear o clã e a especialização na ficha shinobi da Momoka antes da sessão.");
+    chars.push(c);
+  }
+  const state={
+    round:1,actions:Object.fromEntries(ids.map(id=>[id,3])),
+    reactions:Object.fromEntries(ids.map(id=>[id,true])),
+    distances:Object.fromEntries(ids.flatMap((a,i)=>ids.slice(i+1).map(b=>[pairKey(a,b),20]))),
+    traps:[],history:[],aiHistory:[]
+  };
   await pool.query(`INSERT INTO mestre_sessions(channel_id,guild_id,title,scenario,player_ids,state,active,owner_id)
     VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,TRUE,$7)
     ON CONFLICT(channel_id) DO UPDATE SET guild_id=EXCLUDED.guild_id,title=EXCLUDED.title,scenario=EXCLUDED.scenario,
     player_ids=EXCLUDED.player_ids,state=EXCLUDED.state,active=TRUE,owner_id=EXCLUDED.owner_id,updated_at=NOW()`,
-    [channelId,guildId,title,scenario,JSON.stringify(playerIds),JSON.stringify(state),ownerId]);
+    [channelId,guildId,title,scenario,JSON.stringify(ids),JSON.stringify(state),ownerId]);
   return chars;
 }
+
+export { pairKey };
