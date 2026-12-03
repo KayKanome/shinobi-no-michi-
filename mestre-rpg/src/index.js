@@ -290,6 +290,7 @@ function resetRoundIfReady(state,playerIds) {
     state.actions=Object.fromEntries(playerIds.map(id=>[id,3]));
     state.reactions=Object.fromEntries(playerIds.map(id=>[id,true]));
     state.guards={};
+    state.masteryAwards={};
     return true;
   }
   return false;
