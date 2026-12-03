@@ -102,7 +102,8 @@ export function privateCombatEmbed(c) {
       {name:"📜 Jutsus",value:(c.known_jutsus||[]).map(j=>typeof j==="string"?j:j.name).join(", ").slice(0,1000)||"Nenhum"},
       {name:"⚔️ Armas",value:(c.inventory?.weapons||[]).map(x=>x.name+" ×"+x.quantity).join(", ")||"Nenhuma",inline:true},
       {name:"🎯 Ferramentas",value:(c.inventory?.tools||[]).map(x=>x.name+" ×"+x.quantity).join(", ")||"Nenhuma",inline:true},
-      {name:"⚠️ Condições",value:(c.conditions||[]).join(", ")||"Nenhuma",inline:true}
+      {name:"⚠️ Condições",value:(c.conditions||[]).join(", ")||"Nenhuma",inline:true},
+      {name:"🪆 Marionete ativa",value:(c.puppets||[]).find(p=>p.id===c.active_puppet_id)?(()=>{const p=c.puppets.find(x=>x.id===c.active_puppet_id);return p.name+" — "+p.integrity+"/"+(p.maxIntegrity||100)+" integridade\\nCompartimentos: "+(p.equipped||[]).map(x=>x.name).join(", ");})():"Nenhuma",inline:true}
     );
   if(c.image_url)e.setThumbnail(c.image_url);
   return e.setFooter({text:"Somente você recebe esta ficha por mensagem privada."});
@@ -153,6 +154,8 @@ export async function syncCombatSheet(pool,guildId,userId) {
     current_pv:Math.min(resource.maxPv,old.current_pv??resource.maxPv),
     current_chk:Math.min(resource.maxChk,old.current_chk??resource.maxChk),
     inventory,known_jutsus:jutsus,conditions:old.conditions||[],
+    puppets:Array.isArray(p.puppets)?p.puppets:(p.puppet?[{...p.puppet,id:p.puppet.id||"legacy-puppet",equipped:p.puppet.equipped||[]}]:old.puppets||[]),
+    active_puppet_id:p.activePuppetId||old.active_puppet_id||(p.puppet?.id||null),
     combat_actions:old.combat_actions??3,combat_reaction:old.combat_reaction??true
   };
   await pool.query("INSERT INTO mestre_combat_sheets(guild_id,user_id,data,updated_at) VALUES($1,$2,$3::jsonb,NOW()) ON CONFLICT(guild_id,user_id) DO UPDATE SET data=EXCLUDED.data,updated_at=NOW()",[guildId,userId,JSON.stringify(next)]);
