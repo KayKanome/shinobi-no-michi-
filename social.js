@@ -308,7 +308,10 @@ function rpHomePanel(ownerId, characters) {
   if (characters.length) embed.addFields({ name: "Seus personagens", value: characters.map((item, i) => `${i + 1}. **${item.name}**`).join("\n").slice(0, 1000) });
   const rows = [];
   if (characters.length) rows.push(new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`rp:choose:${ownerId}`).setPlaceholder("Selecione seu personagem").setMinValues(1).setMaxValues(1).addOptions(characters.slice(0, 25).map(item => ({ label: item.name.slice(0, 100), value: item.id, description: (item.description || "Personagem de RP").slice(0, 100) })))));
-  rows.push(new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`rp:create:${ownerId}`).setLabel("Criar personagem").setEmoji("✨").setStyle(ButtonStyle.Success)));
+  rows.push(new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`rp:create:${ownerId}`).setLabel("Criar personagem de RP").setEmoji("✨").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`rp:shinobi:${ownerId}`).setLabel("Ficha Shinobi").setEmoji("🥷").setStyle(ButtonStyle.Primary)
+  ));
   return { embeds: [embed], components: rows };
 }
 
@@ -318,7 +321,8 @@ function rpCharacterPanel(ownerId, character) {
   const manage = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`rp:edit:${character.id}:${ownerId}`).setLabel("Editar").setEmoji("✏️").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`rp:delete:${character.id}:${ownerId}`).setLabel("Excluir").setEmoji("🗑️").setStyle(ButtonStyle.Danger),
-    new ButtonBuilder().setCustomId(`rp:home:${ownerId}`).setLabel("Trocar personagem").setEmoji("🔄").setStyle(ButtonStyle.Secondary));
+    new ButtonBuilder().setCustomId(`rp:home:${ownerId}`).setLabel("Trocar personagem").setEmoji("🔄").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`rp:shinobi:${ownerId}`).setLabel("Ficha Shinobi").setEmoji("🥷").setStyle(ButtonStyle.Primary));
   return { embeds: [embed], components: [manage] };
 }
 
@@ -509,6 +513,23 @@ export async function setupSocialInteractions(client, repository) {
         const parts = interaction.customId.split(":");
         const ownerId = parts.at(-1);
         if (interaction.user.id !== ownerId) return interaction.reply({ content: "Este painel pertence a outra pessoa. Use /personagem para abrir o seu. 🌸", ephemeral: true });
+        if (interaction.isButton() && parts[1] === "shinobi") {
+          const player = await repository.getPlayer("discord:" + ownerId);
+          if (!player) return interaction.reply({ content: "Você ainda não tem uma ficha shinobi. Registre-se com !registrar SeuNome e volte aqui.", ephemeral: true });
+          const attrs = player.attributes || {};
+          const masters = player.masteries || {};
+          const embed = new EmbedBuilder().setColor(0xB85C38).setTitle("🥷 FICHA SHINOBI — " + player.name)
+            .setDescription("Esta é sua ficha principal. O Renkage sincroniza estes dados com a ficha privada de combate.")
+            .addFields(
+              {name:"Clã • Nível • Patente",value:[player.clan||"Sem clã","Nv. "+(player.level||1),player.rank||"Estudante"].join(" • ")},
+              {name:"Estilo principal",value:player.style||"Não definido",inline:true},
+              {name:"Elemento",value:player.element||"Não sorteado",inline:true},
+              {name:"Atributos",value:Object.entries(attrs).map(([k,v])=>k+": **"+v+"**").join("\\n").slice(0,1000)},
+              {name:"Maestrias",value:Object.entries({ninjutsu:"Ninjutsu",genjutsu:"Genjutsu",armas:"Armas",ferramentas:"Ferramentas",armadilhas:"Armadilhas",marionetes:"Marionetes"}).map(([k,label])=>label+": "+(masters[k]||0)+"/50").join("\\n")},
+              {name:"Jutsus conhecidos",value:(player.knownJutsus||[]).map(j=>typeof j==="string"?j:j.name).join(", ").slice(0,1000)||"Nenhum cadastrado"}
+            ).setFooter({text:"Atualizações feitas na Momoka serão sincronizadas pelo Renkage."});
+          return interaction.reply({embeds:[embed],ephemeral:true});
+        }
         if (interaction.isButton() && parts[1] === "create") return interaction.showModal(rpCharacterModal(ownerId));
         if (interaction.isButton() && parts[1] === "home") return interaction.update(rpHomePanel(ownerId, await repository.getRpCharacters(ownerId)));
         if (interaction.isStringSelectMenu() && parts[1] === "choose") {
