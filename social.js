@@ -369,7 +369,7 @@ function shinobiPlayerEmbed(player) {
 }
 
 function shinobiSheetControls(ownerId,player) {
-  const attrs={tai:"TAI — Taijutsu",nin:"NIN — Ninjutsu",gen:"GEN — Genjutsu",con:"CON — Constituição",vel:"VEL — Velocidade",per:"PER — Percepção"};
+  const attrs={tai:"TAI — Taijutsu",nin:"NIN — Ninjutsu",gen:"GEN — Genjutsu",con:"CON — Controle de Chakra",vel:"VEL — Velocidade",per:"PER — Percepção"};
   const buttons=new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("rp:clanroll:"+ownerId).setLabel("Sortear clã").setEmoji("🎲").setStyle(ButtonStyle.Primary).setDisabled(Boolean(player.clan&&player.clan!=="Sem clã")),
     new ButtonBuilder().setCustomId("rp:elementroll:"+ownerId).setLabel("Sortear elemento").setEmoji("🌪️").setStyle(ButtonStyle.Success).setDisabled(Boolean(player.element))
