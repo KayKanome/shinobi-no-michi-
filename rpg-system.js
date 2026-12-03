@@ -11,7 +11,7 @@ const ATTRIBUTES = {
   tai: "TAI — Taijutsu",
   nin: "NIN — Ninjutsu",
   gen: "GEN — Genjutsu",
-  con: "CON — Constituição",
+  con: "CON — Controle de Chakra",
   vel: "VEL — Velocidade",
   per: "PER — Percepção"
 };
