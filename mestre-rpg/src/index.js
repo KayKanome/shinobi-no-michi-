@@ -284,16 +284,19 @@ function actionCost(state,userId,cost) {
   state.actions[userId]=remaining-cost;
   return true;
 }
-function resetRoundIfReady(state,playerIds) {
-  if(playerIds.every(id=>Number(state.actions?.[id]??0)<=0)) {
-    state.round=Number(state.round||1)+1;
+function advanceTurn(state,playerIds) {
+  const order=Array.isArray(state.turnOrder)&&state.turnOrder.length?state.turnOrder:playerIds;
+  let index=Number(state.turnIndex||0)+1,roundEnded=false;
+  if(index>=order.length) {
+    index=0;roundEnded=true;state.round=Number(state.round||1)+1;
     state.actions=Object.fromEntries(playerIds.map(id=>[id,3]));
     state.reactions=Object.fromEntries(playerIds.map(id=>[id,true]));
-    state.guards={};
-    state.masteryAwards={};
-    return true;
+    state.guards={};state.masteryAwards={};
+  } else {
+    state.actions[order[index]]=3;
   }
-  return false;
+  state.turnIndex=index;
+  return {next:order[index],roundEnded};
 }
 
 client.on("messageCreate", async message => {
@@ -316,14 +319,18 @@ client.on("messageCreate", async message => {
     const ids=session.player_ids||[],state=session.state||{};
     state.actions ||= Object.fromEntries(ids.map(id=>[id,3]));
     state.reactions ||= Object.fromEntries(ids.map(id=>[id,true]));
+    state.turnOrder ||= ids;
+    state.turnIndex ??= 0;
     state.distances ||= Object.fromEntries(ids.flatMap((a,i)=>ids.slice(i+1).map(b=>[pairKey(a,b),20])));
     state.guards ||= {};
     state.traps ||= [];
     const lower=normalize(actionText),targetId=findTarget(message,session);
     const target=targetId?await syncCombatSheet(pool,message.guildId,targetId):null;
     const d20=()=>Math.floor(Math.random()*20)+1;
-    const isGuard=/\b(bloqueio|bloquear|me defendo|preparo defesa|esquiva|esquivar|marionete na frente|protejo com marionete|sacrifico a marionete)\b/.test(lower);
+    const isGuard=/\b(bloqueio|bloquear|me defendo|preparo defesa|esquiva|esquivar|marionete na frente|protejo com marionete|sacrifico a marionete|sacrifico minha marionete)\b/.test(lower);
     const passTurn=/\b(fim do meu turno|encerro meu turno|passo meu turno|termino meu turno)\b/.test(lower);
+    const currentTurn=state.turnOrder[state.turnIndex]||ids[0];
+    if(currentTurn!==message.author.id&&!isGuard)return message.reply("Ainda não é seu turno. Agora é a vez de <@"+currentTurn+">. Você pode usar RP: para uma reação defensiva.");
     let outcome="",usedReaction=false,modifiedTarget=false,masteryCategory=null;
     if(passTurn) {
       state.actions[message.author.id]=0;
@@ -460,7 +467,8 @@ client.on("messageCreate", async message => {
     }
     await saveCombatSheet(pool,c);
     if(modifiedTarget&&target)await saveCombatSheet(pool,target);
-    const roundEnded=resetRoundIfReady(state,ids);
+    const turnAdvance=(passTurn||Number(state.actions[message.author.id]??0)<=0)?advanceTurn(state,ids):null;
+    const roundEnded=Boolean(turnAdvance?.roundEnded);
     if(masteryCategory)awardMastery(c,state,masteryCategory);
     c.combat_actions=Number(state.actions[message.author.id]??3);
     await saveCombatSheet(pool,c);
@@ -483,7 +491,7 @@ client.on("messageCreate", async message => {
     }
     await pool.query("UPDATE mestre_sessions SET state=$1::jsonb,updated_at=NOW() WHERE channel_id=$2",[JSON.stringify(state),message.channelId]);
     const remaining=Number(state.actions[message.author.id]??0);
-    const reply=[narration,outcome,"Ações restantes: "+remaining+"/3 • Reação: "+(state.reactions[message.author.id]?"disponível":"usada")+" • Rodada: "+state.round+(roundEnded?" (nova rodada iniciada)":"")].filter(Boolean).join("\\n");
+    const reply=[narration,outcome,"Ações restantes: "+remaining+"/3 • Reação: "+(state.reactions[message.author.id]?"disponível":"usada")+" • Rodada: "+state.round+(turnAdvance?" • Próximo turno: <@"+turnAdvance.next+">":"")+(roundEnded?" (nova rodada iniciada)":"")].filter(Boolean).join("\\n");
     await message.reply("**"+c.name+"**\\n"+reply);
     const fresh=await syncCombatSheet(pool,message.guildId,message.author.id);
     try{await (await client.users.fetch(message.author.id)).send({embeds:[privateCombatEmbed(fresh)]});}catch(e){console.warn("DM privada indisponível:",e.message);}
