@@ -104,7 +104,9 @@ export async function syncCombatSheet(pool,guildId,userId) {
   const old=existing.rows[0]?.data||{};
   const kit=starterKit(p.element||p.naturezaChakra);
   const momokaJutsus=p.knownJutsus||p.known_jutsus||p.jutsus;
-  const jutsus=Array.isArray(momokaJutsus)&&momokaJutsus.length?momokaJutsus:(old.known_jutsus?.length?old.known_jutsus:kit.jutsus);
+  const learned=Array.isArray(momokaJutsus)?momokaJutsus:[];
+  const merged=[...kit.jutsus,...learned];
+  const jutsus=merged.filter((j,i)=>merged.findIndex(x=>(x.id||x.name)===(j.id||j.name))===i);
   const inventory=p.inventory||old.inventory||{weapons:kit.weapons,tools:kit.tools};
   const next={
     guild_id:guildId,user_id:userId,name:p.name||old.name||"Shinobi",clan:p.clan||"Sem clã",
