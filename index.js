@@ -42,6 +42,32 @@ export function rankForLevel(level) {
   return "Estudante";
 }
 
+export function normalizeShinobiAttributes(player) {
+  const old = player.attributes || {};
+  const legacyKeys = ["forca","agilidade","vitalidade","inteligencia","percepcao","controleChakra"];
+  if (!player.legacyAttributes && legacyKeys.some(key => old[key] !== undefined)) {
+    player.legacyAttributes = Object.fromEntries(legacyKeys.filter(key => old[key] !== undefined).map(key => [key, old[key]]));
+  }
+  const pick = (keys, fallback = 1) => {
+    for (const key of keys) if (old[key] !== undefined && old[key] !== null) {
+      const value = Number(old[key]);
+      if (Number.isFinite(value)) return value;
+    }
+    return fallback;
+  };
+  player.attributes = {
+    tai: pick(["tai","TAI","forca","força"]),
+    nin: pick(["nin","NIN"]),
+    gen: pick(["gen","GEN"]),
+    con: pick(["con","CON","vitalidade"]),
+    vel: pick(["vel","VEL","agilidade"]),
+    per: pick(["per","PER","percepcao","percepção"])
+  };
+  player.attributePoints = Number.isFinite(Number(player.attributePoints)) ? Number(player.attributePoints) : 6;
+  player.attributeSchemaVersion = 2;
+  return player;
+}
+
 export function createPlayer(id, name, now = new Date()) {
   return {
     id,
@@ -55,7 +81,8 @@ export function createPlayer(id, name, now = new Date()) {
     chakra: 100,
     maxChakra: 100,
     style: null,
-    attributes: { forca: 1, agilidade: 1, vitalidade: 1, inteligencia: 1, percepcao: 1, controleChakra: 1 },
+    attributes: { tai: 1, nin: 1, gen: 1, con: 1, vel: 1, per: 1 },
+    attributeSchemaVersion: 2,
     attributePoints: 6,
     element: null,
     knownJutsus: [],
@@ -562,10 +589,18 @@ function createPostgresStore() {
         "SELECT data FROM shinobi_players WHERE id = $1",
         [id]
       );
-      return result.rows[0]?.data ?? null;
+      const player = result.rows[0]?.data ?? null;
+      if (!player) return null;
+      const needsMigration = player.attributeSchemaVersion !== 2;
+      normalizeShinobiAttributes(player);
+      if (needsMigration) {
+        await pool.query("UPDATE shinobi_players SET data=$2::jsonb, updated_at=NOW() WHERE id=$1", [id, JSON.stringify(player)]);
+      }
+      return player;
     },
     async savePlayer(player) {
       await initialize();
+      normalizeShinobiAttributes(player);
       await pool.query(
         `INSERT INTO shinobi_players (id, data, updated_at)
          VALUES ($1, $2::jsonb, NOW())
