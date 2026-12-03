@@ -147,7 +147,7 @@ async function replyLong(message, content) {
   for (let i = 0; i < value.length; i += 1900) await message.reply(value.slice(i, i + 1900));
 }
 function helpText() {
-  return ["**MESTRE RPG — COMANDOS**", "!mestre campanha Nome — inicia campanha neste canal", "!mestre encerrar — encerra a campanha", "!renkage criar — abre a criação privada da ficha", "!renkage solo @amigo Nome — abre RP privado com um amigo", "!mestre ficha — consulta ficha", "!mestre teste perícia dificuldade — rola 1d20 + atributo + bônus", "!mestre ajuda — mostra ajuda", "", "Com uma campanha ativa, descreva suas ações normalmente neste canal."].join("\n");
+  return ["**MESTRE RPG — COMANDOS**", "!mestre campanha Nome — inicia campanha neste canal", "!mestre encerrar — encerra a campanha", "!renkage criar — abre a criação privada da ficha", "!renkage solo @amigo Nome — abre RP privado com um amigo", "!mestre ficha — consulta ficha", "!mestre teste perícia dificuldade — rola 1d20 + atributo + bônus", "!mestre ajuda — mostra ajuda", "", "Use /sessao ou /solo. Durante a sessão, o Renkage só considera mensagens iniciadas com RP:."].join("\n");
 }
 async function handleCommand(message, args) {
   const sub = normalize(args[0]);
@@ -162,6 +162,7 @@ async function handleCommand(message, args) {
     await thread.members.add(message.author.id);
     await thread.members.add(friend.id);
     await createSession(pool,{channelId:thread.id,guildId:message.guildId,title,scenario:"Aventura privada. O mestre apresenta a cena inicial.",ownerId:message.author.id,playerIds:[message.author.id,friend.id]});
+    await pool.query("INSERT INTO mestre_campaigns(channel_id,guild_id,title,history,active,mode,owner_id,player_ids) VALUES($1,$2,$3,'[]'::jsonb,TRUE,'private',$4,$5::jsonb) ON CONFLICT(channel_id) DO UPDATE SET active=TRUE,updated_at=NOW()",[thread.id,message.guildId,title,message.author.id,JSON.stringify([message.author.id,friend.id])]);
     return message.reply("Sala privada criada: "+thread.toString()+". Renkage já está ativo nela.");
   }
   if (sub === "campanha") return message.reply("Para iniciar uma sessão com jogadores e fichas sincronizadas, use /sessao. Para uma aventura privada com um amigo, use /solo.");
@@ -312,8 +313,12 @@ client.on("messageCreate", async message => {
     const target=targetId?await syncCombatSheet(pool,message.guildId,targetId):null;
     const d20=()=>Math.floor(Math.random()*20)+1;
     const isGuard=/\b(bloqueio|bloquear|me defendo|preparo defesa|esquiva|esquivar|marionete na frente|protejo com marionete|sacrifico a marionete)\b/.test(lower);
+    const passTurn=/\b(fim do meu turno|encerro meu turno|passo meu turno|termino meu turno)\b/.test(lower);
     let outcome="",usedReaction=false,modifiedTarget=false;
-    if(isGuard) {
+    if(passTurn) {
+      state.actions[message.author.id]=0;
+      outcome="Você encerrou seu turno. Aguardando os outros participantes.";
+    } else if(isGuard) {
       if(!state.reactions[message.author.id]) return message.reply("Sua reação defensiva já foi usada nesta rodada.");
       state.reactions[message.author.id]=false;
       const activePuppet=(c.puppets||[]).find(p=>p.id===c.active_puppet_id&&Number(p.integrity)>0);
