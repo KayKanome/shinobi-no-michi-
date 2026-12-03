@@ -57,8 +57,8 @@ export function normalizeShinobiAttributes(player) {
   };
   player.attributes = {
     tai: pick(["tai","TAI","forca","força"]),
-    nin: pick(["nin","NIN"]),
-    gen: pick(["gen","GEN"]),
+    nin: pick(["nin","NIN","inteligencia","inteligência"]),
+    gen: pick(["gen","GEN","controleChakra","controlechakra","controle de chakra"]),
     con: pick(["con","CON","vitalidade"]),
     vel: pick(["vel","VEL","agilidade"]),
     per: pick(["per","PER","percepcao","percepção"])
