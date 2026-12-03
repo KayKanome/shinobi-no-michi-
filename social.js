@@ -697,7 +697,7 @@ export async function setupSocialInteractions(client, repository) {
           const playerId="discord:"+ownerId;
           let shinobi=await repository.getPlayer(playerId);
           if(!shinobi){
-            shinobi={id:playerId,name,village:"Konohagakure",clan:"Sem clã",rank:"Estudante",level:1,xp:0,ryos:100,chakra:100,maxChakra:100,style:null,
+            shinobi={id:playerId,name,village:"Dawnagakure",clan:"Sem clã",rank:"Estudante",level:1,xp:0,ryos:100,chakra:100,maxChakra:100,style:null,
               attributes:{tai:1,nin:1,gen:1,con:1,vel:1,per:1},attributeSchemaVersion:2,attributePoints:6,initialAttributePointsRemaining:6,
               element:null,knownJutsus:[
               {id:"bunshin",name:"Bunshin no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:10,actions:1,seals:["Bode","Carneiro"],effect:"Imagem ilusória simples."},
