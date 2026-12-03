@@ -6,7 +6,7 @@ const STYLES = {
   marionetista: "Marionetista",
   armamentos: "Especialista em Armamentos"
 };
-const CLANS = ["Sem clã", "Uchiha", "Hyūga", "Inuzuka", "Nara", "Akimichi", "Aburame"];
+const CLANS = ["Kazekage","Kaguya","Inuzuka","Nara","Hyūga","Uzumaki","Uchiha","Senju","Ōtsutsuki","Hatake","Akimichi","Yamanaka","Yuki","Aburame","Hoshikage"];
 const ATTRIBUTES = {
   tai: "TAI — Taijutsu",
   nin: "NIN — Ninjutsu",
@@ -19,6 +19,7 @@ const normalize = value => String(value ?? "").normalize("NFD").replace(/[\u0300
 const ensureRpg = player => {
   player.attributes ??= { tai: 1, nin: 1, gen: 1, con: 1, vel: 1, per: 1 };
   player.attributePoints = Number(player.attributePoints ?? 6);
+  player.initialAttributePointsRemaining = Number(player.initialAttributePointsRemaining ?? 0);
   player.style ??= null;
   player.clan ??= "Sem clã";
   player.puppet ??= null;
@@ -30,7 +31,7 @@ const ensureRpg = player => {
 };
 const attributeKey = input => Object.keys(ATTRIBUTES).find(key => normalize(key) === normalize(input) || normalize(ATTRIBUTES[key]) === normalize(input));
 
-export async function handleRpgCommand({ from, text, repository }) {
+export async function handleRpgCommand({ from, text, repository, now = Date.now() }) {
   const raw = String(text ?? "").trim();
   if (!raw.startsWith("!")) return null;
   const [rawCommand, ...args] = raw.slice(1).split(/\s+/);
@@ -58,31 +59,11 @@ export async function handleRpgCommand({ from, text, repository }) {
   ].join("\n");
 
   if (command === "estilo") {
-    if (!args.length) return ["*ESTILOS DISPONÍVEIS*", ...Object.entries(STYLES).map(([key, label]) => `• ${label} — !estilo ${key}`), "", `Seu estilo atual: **${player.style ? STYLES[player.style] : "Não escolhido"}**`].join("\n");
-    const selected = normalize(args.join(" "));
-    const key = Object.keys(STYLES).find(item => normalize(item) === selected || normalize(STYLES[item]) === selected);
-    if (!key) return "Estilo não encontrado. Envie !estilo para ver as opções.";
-    if (player.style && player.style !== key) return `Seu estilo principal já é **${STYLES[player.style]}**. Durante o teste, peça a Momoka para reiniciar sua ficha se quiser experimentar outro.`;
-    player.style = key;
-    await repository.savePlayer(player);
-    return `Estilo principal definido: **${STYLES[key]}**. Você ainda pode usar recursos comuns dos outros estilos; seu estilo principal concede vantagens próprias.`;
+    return ["*ESPECIALIZAÇÃO PRINCIPAL*",...Object.values(STYLES).map(label=>"• "+label),"","A especialização é sorteada uma única vez no botão Sortear especialização da Ficha Shinobi na Momoka.","Você pode usar outras áreas, mas recebe o bônus de +3 somente na especialização principal."].join("\\n");
   }
 
   if (command === "clan" || command === "cla") {
-    if (!args.length) return [`*CLÃS DISPONÍVEIS*`, ...CLANS.map(name => `• ${name}`), "", `Seu clã atual: **${player.clan}**`, "Escolha com !clan nome."].join("\n");
-    const selected = args.join(" ");
-    const clan = CLANS.find(name => normalize(name) === normalize(selected));
-    if (!clan) return "Clã não encontrado. Envie !clan para consultar as opções.";
-    if (player.clan !== "Sem clã" && player.clan !== clan) return `Seu clã já é **${player.clan}**. Para trocar durante o teste, reinicie a ficha.`;
-    player.clan = clan;
-    await repository.savePlayer(player);
-    const detail = clan === "Uchiha" ? "Afinidade com técnicas visuais e genjutsu, com evolução gradual." :
-      clan === "Hyūga" ? "Percepção ampliada e leitura do fluxo de chakra, desbloqueadas por progressão." :
-      clan === "Inuzuka" ? "Permite criar um companheiro canino e desenvolver vínculo com ele." :
-      clan === "Nara" ? "Afinidade estratégica e técnicas de controle." :
-      clan === "Akimichi" ? "Técnicas de resistência e suporte físico." :
-      clan === "Aburame" ? "Companheiros insetos e técnicas de rastreamento fictício." : "Você seguirá sem habilidade hereditária.";
-    return `Clã escolhido: **${clan}**. ${detail}`;
+    return ["*CLÃS DISPONÍVEIS*",...CLANS.map(name=>"• "+name),"","Seu clã atual: **"+player.clan+"**","Para sortear três opções e fazer até dois rerolls, use o botão Sortear clã na Ficha Shinobi da Momoka."].join("\\n");
   }
 
   if (command === "atributos") {
@@ -97,9 +78,12 @@ export async function handleRpgCommand({ from, text, repository }) {
     if (amount < 1 || amount > player.attributePoints) return `Você tem apenas ${player.attributePoints} ponto(s) disponível(is).`;
     const storageKey = key;
     const current = Number(player.attributes[storageKey] ?? 1);
-    if (current + amount > 10) return "Durante o teste, cada atributo tem limite 10.";
+    const initialRemaining=Number(player.initialAttributePointsRemaining??0);
+    const cap=initialRemaining>0?4:10;
+    if (current + amount > cap) return initialRemaining>0?"Na criação, cada atributo pode chegar no máximo a 4.":"Durante o teste, cada atributo tem limite 10.";
     player.attributes[storageKey] = current + amount;
     player.attributePoints -= amount;
+    player.initialAttributePointsRemaining=Math.max(0,initialRemaining-amount);
     await repository.savePlayer(player);
     return `**${ATTRIBUTES[key]}** aumentou de ${current} para ${current + amount}. Pontos restantes: ${player.attributePoints}.`;
   }
@@ -117,7 +101,8 @@ export async function handleRpgCommand({ from, text, repository }) {
       {id:"bunshin",name:"Bunshin no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:10,actions:1,seals:["Bode","Carneiro"],effect:"Imagem ilusória simples."},
       {id:"henge",name:"Henge no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:0,actions:1,seals:["Cão","Javali","Carneiro"],effect:"Transformação de aparência."},
       {id:"kawarimi",name:"Kawarimi no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:0,actions:1,seals:["Boi","Cão","Cobra"],effect:"Técnica defensiva."},
-      {id:"elemental",name:"Projétil Elemental de Treino",rank:"D",element:player.element||"Neutro",cost:3,baseDamage:4,range:20,actions:1,seals:["Cobra","Carneiro","Macaco"],effect:"Ataque elemental básico."}
+      {id:"elemental",name:"Projétil Elemental de Treino",rank:"D",element:player.element||"Neutro",cost:3,baseDamage:4,range:20,actions:1,seals:["Cobra","Carneiro","Macaco"],effect:"Ataque elemental básico.",type:"ninjutsu"},
+      {id:"illusion",name:"Ilusão de Treino",rank:"D",element:"Neutro",cost:3,baseDamage:0,range:20,actions:1,seals:["Rato","Cobra","Carneiro"],effect:"Técnica de genjutsu de treino.",type:"genjutsu"}
     ];
     const sub=normalize(args[0]||"");
     if(sub==="aprender"){
@@ -138,7 +123,11 @@ export async function handleRpgCommand({ from, text, repository }) {
     const sub=normalize(args[0]||"");
     const key=Object.keys(labels).find(k=>normalize(k)===normalize(args[1]||args[0])||normalize(labels[k])===normalize(args[1]||args[0]));
     if(sub==="treinar"&&key){
+      player.masteryTrainingAt ||= {};
+      const last=Number(player.masteryTrainingAt[key]||0);
+      if(last&&now-last<86400000)return "Você já treinou essa maestria hoje. Tente novamente após o intervalo de 24 horas.";
       player.masteries[key]=Math.min(50,Number(player.masteries[key]||0)+1);
+      player.masteryTrainingAt[key]=now;
       await repository.savePlayer(player);
       const points=player.masteries[key];
       const stage=thresholds.filter(([,required])=>points>=required).at(-1)[0];
