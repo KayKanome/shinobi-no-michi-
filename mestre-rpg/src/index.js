@@ -1,6 +1,5 @@
 import http from "node:http";
 import { Client, GatewayIntentBits, Partials, ChannelType } from "discord.js";
-import { startCharacterCreation, handleCharacterInteraction } from "./character-builder.js";
 import pg from "pg";
 import { ATTRIBUTE_LABELS, STYLES, CLANS, SKILLS, normalize, resolveCheck, getSkillBonus, getClanBonus, formatCheck } from "./engine.js";
 import { ensureCombatSchema, createSession, combatEmbed, privateCombatEmbed, syncCombatSheet } from "./combat.js";
@@ -51,7 +50,7 @@ const slashCommands = [
 async function handleSlashCommand(interaction) {
   const name = interaction.commandName;
   if (name === "ajuda") return interaction.reply({ content: helpText().replaceAll("!renkage ", "/").replaceAll("!mestre ", "/"), ephemeral: true });
-  if (name === "criar") return startCharacterCreation({ author: interaction.user, reply: (payload) => interaction.reply({ ...payload, ephemeral: true }) });
+  if (name === "criar") return interaction.reply({content:"A ficha principal é criada e administrada pela Momoka. Abra /social → Personagem para cadastrar sua identidade de RP e use !registrar SeuNome para criar seu registro shinobi. O Renkage sincroniza os dados da Momoka automaticamente.",ephemeral:true});
   if (name === "ficha-combate") {
     const character=await syncCombatSheet(pool,interaction.guildId,interaction.user.id);
     if(!character) return interaction.reply({content:"Você precisa ter um personagem registrado na Momoka.",ephemeral:true});
@@ -153,7 +152,7 @@ function helpText() {
 async function handleCommand(message, args) {
   const sub = normalize(args[0]);
   if (sub === "ajuda" || !sub) return replyLong(message, helpText());
-  if (sub === "criar" || sub === "personagem") return startCharacterCreation(message);
+  if (sub === "criar" || sub === "personagem") return message.reply("A ficha principal é administrada pela Momoka. Abra /social → Personagem e crie seu registro shinobi com !registrar SeuNome. O Renkage sincroniza os dados automaticamente.");
   if (sub === "solo") {
     const friend = message.mentions.users.first();
     const title = args.slice(2).join(" ").trim() || "Aventura de Renkage";
@@ -217,11 +216,6 @@ async function handleCommand(message, args) {
   }
   return message.reply("Comando não reconhecido. Use !mestre ajuda.");
 }
-
-client.on("interactionCreate", async interaction => {
-  try { await handleCharacterInteraction(interaction,pool); }
-  catch (error) { console.error("Erro no painel de ficha:",error); if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) await interaction.reply({content:"Não consegui concluir esta etapa. Tente novamente.",ephemeral:true}).catch(()=>{}); }
-});
 
 client.on("messageCreate", async message => {
   if (message.author.bot || !message.guildId) return;
