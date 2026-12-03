@@ -246,20 +246,27 @@ function checkSealSequence(text,technique) {
   if(!supplied) return {ok:false,missing:true};
   return {ok:supplied.length===technique.seals.length&&supplied.every((seal,i)=>seal===normalize(technique.seals[i]))};
 }
+function rollBonus(character,skillKey) {
+  return getSkillBonus(character,skillKey)+getClanBonus(character,skillKey);
+}
 function targetDefense(target,state,targetId,kind,d20) {
   const guards=state.guards||{};
   if(guards[targetId]) {
     const mode=guards[targetId];
     delete guards[targetId];
     const attr=mode==="chakra"||mode==="puppet"?Number(target.attributes.con||1):mode==="physical"?Number(target.attributes.tai||1):Number(target.attributes.vel||1);
-    return {total:d20()+attr,mode};
+    const skillKey=mode==="chakra"?"controleChakra":mode==="puppet"?"marionetes":mode==="physical"?"taijutsu":"furtividade";
+    const bonus=rollBonus(target,skillKey);
+    return {total:d20()+attr+bonus,mode,bonus};
   }
   const reactions=state.reactions||{};
   if(reactions[targetId]) {
     reactions[targetId]=false;
-    return {total:d20()+Number(target.attributes.vel||1),mode:"esquiva"};
+    const bonus=rollBonus(target,"furtividade");
+    return {total:d20()+Number(target.attributes.vel||1)+bonus,mode:"esquiva",bonus};
   }
-  return {total:10+Number(target.attributes.vel||1),mode:"defesa passiva"};
+  const bonus=rollBonus(target,"furtividade");
+  return {total:10+Number(target.attributes.vel||1)+bonus,mode:"defesa passiva",bonus};
 }
 function applyDamage(target,damage,defenseMode) {
   if(defenseMode==="puppet") {
@@ -389,7 +396,7 @@ client.on("messageCreate", async message => {
         if(getDistance(state,message.author.id,targetId)>10)return message.reply("A marionete está fora do alcance de 10 metros.");
         if(!actionCost(state,message.author.id,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
         const equipped=(puppet.equipped||[]).find(x=>Number(x.baseDamage)>0);
-        const base=Number(equipped?.baseDamage||3),attack=d20()+Number(c.attributes.con||1),def=targetDefense(target,state,targetId,"physical",d20),margin=attack-def.total;
+        const base=Number(equipped?.baseDamage||3),attack=d20()+Number(c.attributes.con||1)+rollBonus(c,"marionetes"),def=targetDefense(target,state,targetId,"physical",d20),margin=attack-def.total;
         masteryCategory="marionetes";
         if(margin>0){const damage=base+Math.floor(margin/3),damageText=applyDamage(target,damage,def.mode);modifiedTarget=true;outcome=puppet.name+" atacou ("+attack+" vs "+def.total+"). "+damageText;}
         else outcome=puppet.name+" não conseguiu atingir o alvo ("+attack+" vs "+def.total+").";
@@ -406,7 +413,7 @@ client.on("messageCreate", async message => {
           const after=getDistance(state,message.author.id,trap.owner_id);
           trap.positions ||= {};trap.positions[message.author.id]=after;
           if(before>2&&after<=2) {
-            const detection=d20()+Number(c.attributes.per||1);
+            const detection=d20()+Number(c.attributes.per||1)+rollBonus(c,"percepcao");
             if(detection>=Number(trap.difficulty||15))outcome+=" Você percebeu uma armadilha antes de acioná-la (PER "+detection+").";
             else {
               c.current_pv=Math.max(0,c.current_pv-3);
@@ -425,7 +432,7 @@ client.on("messageCreate", async message => {
         const trap=state.traps.find(x=>x.owner_id!==message.author.id);
         if(!trap) outcome="Você procurou, mas não encontrou nenhuma armadilha ativa.";
         else {
-          const total=d20()+Number(c.attributes.per||1);
+          const total=d20()+Number(c.attributes.per||1)+rollBonus(c,"percepcao");
           if(total>=Number(trap.difficulty||15)){state.traps=state.traps.filter(x=>x!==trap);outcome="Armadilha detectada e desativada. Teste: "+total+".";}
           else outcome="Você não percebeu a armadilha. Teste: "+total+".";
         }
@@ -458,9 +465,9 @@ client.on("messageCreate", async message => {
             state.guards[message.author.id]="dodge";
             outcome=technique.name+" preparado como reação defensiva. Custo: "+cost+" CHK.";
           } else if(technique.type==="genjutsu"&&target) {
-            const application=d20()+Number(c.attributes.gen||1),resistance=d20()+Number(target.attributes.per||1);
+            const application=d20()+Number(c.attributes.gen||1)+rollBonus(c,"genjutsu"),resistance=d20()+Number(target.attributes.per||1)+rollBonus(target,"percepcao");
             if(application>resistance) {
-              const control=d20()+Number(c.attributes.con||1),controlDifficulty=10+Number(target.attributes.per||1);
+              const control=d20()+Number(c.attributes.con||1)+rollBonus(c,"controleChakra"),controlDifficulty=10+Number(target.attributes.per||1)+rollBonus(target,"percepcao");
               if(control>=controlDifficulty) {
                 target.conditions=[...(target.conditions||[]),"Genjutsu: "+technique.name];
                 modifiedTarget=true;
@@ -468,7 +475,7 @@ client.on("messageCreate", async message => {
               } else outcome="O genjutsu foi aplicado, mas o controle falhou ("+control+" vs "+controlDifficulty+").";
             } else outcome="O alvo resistiu ao genjutsu ("+application+" vs "+resistance+").";
           } else if(Number(technique.baseDamage||0)>0&&target) {
-            const attack=d20()+Number(c.attributes.nin||1),def=targetDefense(target,state,targetId,"chakra",d20),margin=attack-def.total;
+            const attack=d20()+Number(c.attributes.nin||1)+rollBonus(c,"ninjutsu"),def=targetDefense(target,state,targetId,"chakra",d20),margin=attack-def.total;
             if(margin>0) {
               const damage=Number(technique.baseDamage)+Math.floor(margin/3);
               const damageText=applyDamage(target,damage,def.mode);modifiedTarget=true;
@@ -487,7 +494,7 @@ client.on("messageCreate", async message => {
           state.coveredBy=message.author.id;
           outcome="Bomba de fumaça utilizada. A área está encoberta para a próxima ação narrativa.";
         } else if(Number(tool.baseDamage||0)>0&&target) {
-          const attack=d20()+Number(c.attributes.con||1),def=targetDefense(target,state,targetId,"physical",d20),margin=attack-def.total;
+          const attack=d20()+Number(c.attributes.con||1)+rollBonus(c,"controleChakra"),def=targetDefense(target,state,targetId,"physical",d20),margin=attack-def.total;
           if(margin>0){const damage=Number(tool.baseDamage)+Math.floor(margin/3),damageText=applyDamage(target,damage,def.mode);modifiedTarget=true;outcome=tool.name+" acertou ("+attack+" vs "+def.total+"; "+def.mode+"). "+damageText+" Restam "+tool.quantity+".";}
           else outcome=tool.name+" foi evitada. Restam "+tool.quantity+".";
         } else outcome="Utilizou "+tool.name+". "+(tool.consumable===false?"Item reutilizável.":"Restam "+tool.quantity+".");
@@ -496,7 +503,7 @@ client.on("messageCreate", async message => {
         if(!target)return message.reply(ids.length>2?"Marque o alvo com @menção para atacar.":"Não encontrei o outro participante.");
         if(getDistance(state,message.author.id,targetId)>2)return message.reply("Armas corpo a corpo exigem até 2 metros. Distância atual: "+getDistance(state,message.author.id,targetId)+" m.");
         if(!actionCost(state,message.author.id,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
-        const base=Number(weapon?.baseDamage||2),attack=d20()+Number(c.attributes.tai||1),def=targetDefense(target,state,targetId,"physical",d20),margin=attack-def.total;
+        const base=Number(weapon?.baseDamage||2),attack=d20()+Number(c.attributes.tai||1)+rollBonus(c,weapon?"armamentos":"taijutsu"),def=targetDefense(target,state,targetId,"physical",d20),margin=attack-def.total;
         if(margin>0){const damage=base+Math.floor(margin/3),damageText=applyDamage(target,damage,def.mode);modifiedTarget=true;outcome=(weapon?.name||"Ataque desarmado")+" acertou ("+attack+" vs "+def.total+"; "+def.mode+"). "+damageText;}
         else outcome="Ataque evitado ("+attack+" vs "+def.total+"; "+def.mode+").";
       } else {
