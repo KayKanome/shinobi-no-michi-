@@ -22,9 +22,9 @@ if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
 }
 
 export const missions = [
-  { id: 1, name: "Entrega na área comercial", description: "Leve um pacote importante até a área comercial da vila.", xp: 40, ryos: 30 },
-  { id: 2, name: "Ajuda na biblioteca", description: "Organize pergaminhos e ajude os moradores na biblioteca.", xp: 55, ryos: 40 },
-  { id: 3, name: "Coleta de ervas", description: "Encontre ervas medicinais para a equipe da academia.", xp: 70, ryos: 50 }
+  { id: 1, name: "Entrega na área comercial", description: "Leve um pacote importante até a área comercial da vila.", xp: 40, ryos: 30, mastery: "ferramentas" },
+  { id: 2, name: "Ajuda na biblioteca", description: "Organize pergaminhos e ajude os moradores na biblioteca.", xp: 55, ryos: 40, mastery: "armadilhas" },
+  { id: 3, name: "Coleta de ervas", description: "Encontre ervas medicinais para a equipe da academia.", xp: 70, ryos: 50, mastery: "ninjutsu" }
 ];
 
 export function normalizeText(value) {
@@ -263,13 +263,15 @@ export async function handleCommand({ from, text, repository, now = Date.now() }
     player.lastMissionAt = new Date(now).toISOString();
     player.missionsCompleted += 1;
     player.ryos += mission.ryos;
+    player.masteries ||= {ninjutsu:0,genjutsu:0,armas:0,ferramentas:0,armadilhas:0,marionetes:0};
+    player.masteries[mission.mastery]=Math.min(50,Number(player.masteries[mission.mastery]||0)+1);
     const gainedLevels = addExperience(player, mission.xp);
     await repository.savePlayer(player);
     const levelMessage = gainedLevels > 0 ? `\nVocê avançou para o nível *${player.level}* e agora é *${player.rank}*!` : "";
     return [
       `*MISSÃO CONCLUÍDA: ${mission.name}*`,
       mission.description,
-      `Recompensa: *${mission.xp} XP* e *${mission.ryos} Ryos*.`,
+      `Recompensa: *${mission.xp} XP*, *${mission.ryos} Ryos* e *+1 maestria em ${mission.mastery}*.`,
       `Missões concluídas: ${player.missionsCompleted}.${levelMessage}`
     ].join("\n");
   }
