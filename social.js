@@ -386,21 +386,17 @@ function shinobiPlayerEmbed(player, portraitUrl = null) {
     .setAuthor({ name: "DAWNAGAKURE  •  REGISTRO SHINOBI" })
     .setTitle("⚔️ " + player.name)
     .setDescription(
-      "**" + (player.clan || "Sem clã") + "**  ·  " + (player.style || "Especialização pendente") +
+      "**" + (player.clan || "Sem clã") + "**" +
       "\n" + (player.village || "Dawnagakure") + "  /  " + (player.rank || "Estudante") +
       "\n*Ficha de personagem • Shinobi no Michi*"
     )
     .addFields(
       { name: "✦ PROGRESSÃO", value: "**NÍVEL " + level + "**  ·  " + (player.rank || "Estudante") + "\n" + bar(xp, xpGoal) + "  " + xp + "/" + xpGoal + " XP\nPontos livres: **" + (player.attributePoints ?? 0) + "**", inline: false },
       { name: "🏯 CLÃ", value: "**" + (player.clan || "Não definido") + "**", inline: true },
-      { name: "🎴 ESPECIALIZAÇÃO", value: "**" + (player.style || "Pendente") + "**", inline: true },
       { name: "🌪️ NATUREZA", value: "**" + (player.element || "Pendente") + "**", inline: true },
-      { name: "⚔️ TAI", value: "**" + (attrs.tai ?? 1) + "**\nTaijutsu", inline: true },
-      { name: "🌀 NIN", value: "**" + (attrs.nin ?? 1) + "**\nNinjutsu", inline: true },
-      { name: "🪞 GEN", value: "**" + (attrs.gen ?? 1) + "**\nGenjutsu", inline: true },
-      { name: "🔷 CON", value: "**" + (attrs.con ?? 1) + "**\nControle de Chakra", inline: true },
-      { name: "💨 VEL", value: "**" + (attrs.vel ?? 1) + "**\nVelocidade", inline: true },
-      { name: "👁️ PER", value: "**" + (attrs.per ?? 1) + "**\nPercepção", inline: true },
+      { name: "⚔️ TAI       🌀 NIN", value: "**" + (attrs.tai ?? 1) + "       " + (attrs.nin ?? 1) + "**", inline: true },
+      { name: "🪞 GEN       🔷 CON", value: "**" + (attrs.gen ?? 1) + "       " + (attrs.con ?? 1) + "**", inline: true },
+      { name: "💨 VEL       👁️ PER", value: "**" + (attrs.vel ?? 1) + "       " + (attrs.per ?? 1) + "**", inline: true },
       { name: "❤️ VITALIDADE", value: "**" + hpMax + " PV**\n" + bar(hpMax, hpMax), inline: true },
       { name: "🔹 CHAKRA", value: "**" + chakraMax + " CHK**\n" + bar(chakraMax, chakraMax), inline: true },
       { name: "📚 MAESTRIAS", value: Object.entries(masteryLabels).map(([key, label]) => "**" + label + "**  " + masteryBar(masters[key])).join("\n"), inline: false },
@@ -605,7 +601,8 @@ export async function setupSocialInteractions(client, repository) {
           if(requested.id!==interaction.user.id&&!isAdmin)return interaction.reply({content:"Somente a administração pode consultar a ficha de outra pessoa.",ephemeral:true});
           const player=await repository.getPlayer("discord:"+requested.id);
           if(!player)return interaction.reply({content:"Esse jogador ainda não possui uma ficha shinobi.",ephemeral:true});
-          return interaction.reply({embeds:[shinobiPlayerEmbed(player, player.imageUrl || requested.displayAvatarURL({ extension: "png", size: 512 }))]});
+          const activeCharacter = await repository.getActiveRpCharacter(requested.id);
+          return interaction.reply({embeds:[shinobiPlayerEmbed(player, activeCharacter?.imageUrl || null)]});
         }
 
         if (Object.hasOwn(SOCIAL_COMMANDS, interaction.commandName)) {
@@ -633,7 +630,8 @@ export async function setupSocialInteractions(client, repository) {
         if (interaction.isButton() && parts[1] === "shinobi") {
           const player = await repository.getPlayer("discord:" + ownerId);
           if (!player) return interaction.reply({ content: "Você ainda não tem uma ficha shinobi. Registre-se com !registrar SeuNome e volte aqui.", ephemeral: true });
-          return interaction.reply({embeds:[shinobiPlayerEmbed(player, player.imageUrl || interaction.user.displayAvatarURL({ extension: "png", size: 512 }))],components:shinobiSheetControls(ownerId,player),ephemeral:true});
+          const activeCharacter = await repository.getActiveRpCharacter(ownerId);
+          return interaction.reply({embeds:[shinobiPlayerEmbed(player, activeCharacter?.imageUrl || null)],components:shinobiSheetControls(ownerId,player),ephemeral:true});
         }
         if (interaction.isStringSelectMenu() && parts[1] === "attrselect") {
           const attribute=interaction.values[0];
@@ -656,7 +654,8 @@ export async function setupSocialInteractions(client, repository) {
           player.attributePoints=Number(player.attributePoints||0)-amount;
           player.initialAttributePointsRemaining=Math.max(0,initialRemaining-amount);
           await repository.savePlayer(player);
-          return interaction.reply({embeds:[shinobiPlayerEmbed(player, player.imageUrl || interaction.user.displayAvatarURL({ extension: "png", size: 512 }))],components:shinobiSheetControls(ownerId,player),ephemeral:true});
+          const activeCharacter = await repository.getActiveRpCharacter(ownerId);
+          return interaction.reply({embeds:[shinobiPlayerEmbed(player, activeCharacter?.imageUrl || null)],components:shinobiSheetControls(ownerId,player),ephemeral:true});
         }
         if (interaction.isButton() && parts[1] === "clanroll") {
           const player=await repository.getPlayer("discord:"+ownerId);
@@ -685,7 +684,8 @@ export async function setupSocialInteractions(client, repository) {
           player.clan=player.clanDraft.options[index];
           delete player.clanDraft;
           await repository.savePlayer(player);
-          return interaction.update({embeds:[shinobiPlayerEmbed(player, player.imageUrl || interaction.user.displayAvatarURL({ extension: "png", size: 512 }))],components:shinobiSheetControls(ownerId,player)});
+          const activeCharacter = await repository.getActiveRpCharacter(ownerId);
+          return interaction.update({embeds:[shinobiPlayerEmbed(player, activeCharacter?.imageUrl || null)],components:shinobiSheetControls(ownerId,player)});
         }
         if (interaction.isButton() && parts[1] === "styleroll") {
           const player=await repository.getPlayer("discord:"+ownerId);
@@ -694,7 +694,8 @@ export async function setupSocialInteractions(client, repository) {
           const styles=["Ninjutsu","Genjutsu","Taijutsu","Médico","Marionetista","Especialista em Armamentos"];
           player.style=styles[Math.floor(Math.random()*styles.length)];
           await repository.savePlayer(player);
-          return interaction.update({embeds:[shinobiPlayerEmbed(player, player.imageUrl || interaction.user.displayAvatarURL({ extension: "png", size: 512 }))],components:shinobiSheetControls(ownerId,player)});
+          const activeCharacter = await repository.getActiveRpCharacter(ownerId);
+          return interaction.update({embeds:[shinobiPlayerEmbed(player, activeCharacter?.imageUrl || null)],components:shinobiSheetControls(ownerId,player)});
         }
         if (interaction.isButton() && parts[1] === "elementroll") {
           const player=await repository.getPlayer("discord:"+ownerId);
@@ -702,7 +703,8 @@ export async function setupSocialInteractions(client, repository) {
           if(player.element) return interaction.reply({content:"Sua natureza já foi definida: **"+player.element+"**.",ephemeral:true});
           player.element=CHAKRA_ELEMENTS[Math.floor(Math.random()*CHAKRA_ELEMENTS.length)];
           await repository.savePlayer(player);
-          return interaction.update({embeds:[shinobiPlayerEmbed(player, player.imageUrl || interaction.user.displayAvatarURL({ extension: "png", size: 512 }))],components:shinobiSheetControls(ownerId,player)});
+          const activeCharacter = await repository.getActiveRpCharacter(ownerId);
+          return interaction.update({embeds:[shinobiPlayerEmbed(player, activeCharacter?.imageUrl || null)],components:shinobiSheetControls(ownerId,player)});
         }
         if (interaction.isButton() && parts[1] === "create") return interaction.showModal(rpCharacterModal(ownerId));
         if (interaction.isButton() && parts[1] === "home") return interaction.update(rpHomePanel(ownerId, await repository.getRpCharacters(ownerId)));
