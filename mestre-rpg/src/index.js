@@ -343,8 +343,8 @@ client.on("messageCreate", async message => {
           else outcome="Você não percebeu a armadilha. Teste: "+total+".";
         }
       } else if(trapIntent||tool?.id==="wire") {
-        if(!actionCost(state,message.author.id,1)) return message.reply("Você já utilizou suas três ações nesta rodada.");
         if(!tool||tool.id!=="wire") return message.reply("Você precisa ter um rolo de fios no inventário.");
+        if(!actionCost(state,message.author.id,1)) return message.reply("Você já utilizou suas três ações nesta rodada.");
         state.traps.push({owner_id:message.author.id,difficulty:15,created_round:state.round,description:"Armadilha simples de fios"});
         outcome="Armadilha simples preparada com fios. Um oponente pode tentar percebê-la com PER.";
       } else if(j) {
@@ -361,7 +361,12 @@ client.on("messageCreate", async message => {
         } else {
           if(!actionCost(state,message.author.id,actionsNeeded))return message.reply("Você não tem ações suficientes para executar essa técnica.");
           c.current_chk-=cost;
-          if(technique.type==="genjutsu"&&target) {
+          if(technique.type==="defense") {
+            if(!state.reactions[message.author.id])return message.reply("Sua reação defensiva já foi usada nesta rodada.");
+            state.reactions[message.author.id]=false;
+            state.guards[message.author.id]="dodge";
+            outcome=technique.name+" preparado como reação defensiva. Custo: "+cost+" CHK.";
+          } else if(technique.type==="genjutsu"&&target) {
             const application=d20()+Number(c.attributes.gen||1),resistance=d20()+Number(target.attributes.per||1);
             if(application>resistance) {
               const control=d20()+Number(c.attributes.con||1),controlDifficulty=10+Number(target.attributes.per||1);
@@ -383,15 +388,16 @@ client.on("messageCreate", async message => {
       } else if(tool) {
         const toolRange=Number(tool.range||10);
         if(target&&getDistance(state,message.author.id,targetId)>toolRange)return message.reply("Alvo fora do alcance da ferramenta. Distância: "+getDistance(state,message.author.id,targetId)+" m.");
+        if((tool.baseDamage||0)>0&&!target)return message.reply("Marque o alvo com @menção para usar "+tool.name+".");
         if(!actionCost(state,message.author.id,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
         if(tool.consumable!==false)tool.quantity-=1;
         if(tool.id==="smoke") {
           state.coveredBy=message.author.id;
           outcome="Bomba de fumaça utilizada. A área está encoberta para a próxima ação narrativa.";
-        } else if(tool.id==="explosive-tag"&&target) {
-          const attack=d20()+Number(c.attributes.con||1),def=targetDefense(target,state,targetId,"chakra",d20),margin=attack-def.total;
-          if(margin>0){const damage=Number(tool.baseDamage)+Math.floor(margin/3);target.current_pv=Math.max(0,target.current_pv-damage);modifiedTarget=true;outcome="Selo explosivo acertou. Dano: "+damage+" PV. Restam "+tool.quantity+".";}
-          else outcome="O alvo evitou o selo explosivo. Restam "+tool.quantity+".";
+        } else if(Number(tool.baseDamage||0)>0&&target) {
+          const attack=d20()+Number(c.attributes.con||1),def=targetDefense(target,state,targetId,"physical",d20),margin=attack-def.total;
+          if(margin>0){const damage=Number(tool.baseDamage)+Math.floor(margin/3);target.current_pv=Math.max(0,target.current_pv-damage);modifiedTarget=true;outcome=tool.name+" acertou ("+attack+" vs "+def.total+"; "+def.mode+"). Dano: "+damage+" PV. Restam "+tool.quantity+".";}
+          else outcome=tool.name+" foi evitada. Restam "+tool.quantity+".";
         } else outcome="Utilizou "+tool.name+". "+(tool.consumable===false?"Item reutilizável.":"Restam "+tool.quantity+".");
       } else if(attackIntent) {
         if(!target)return message.reply(ids.length>2?"Marque o alvo com @menção para atacar.":"Não encontrei o outro participante.");
