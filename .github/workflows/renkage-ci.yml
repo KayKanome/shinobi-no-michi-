@@ -32,5 +32,6 @@ jobs:
           node --check mestre-rpg/src/index.js
           node --check mestre-rpg/src/engine.js
           node --check mestre-rpg/src/character-builder.js
+          node --check mestre-rpg/src/combat.js
       - name: Test RPG engine
         run: node --test mestre-rpg/src/engine.test.js
