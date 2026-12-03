@@ -239,9 +239,9 @@ function findTarget(message,session) {
   return others.length===1?others[0]:null;
 }
 function parseSeals(text) {
-  const match=text.match(/selos?\\s*[:=-]\\s*([^.;]+)/i);
+  const match=text.match(/selos?\s*[:=-]\s*([^.;]+)/i);
   if(!match) return null;
-  return match[1].split(/[,>+\\-]/).map(x=>normalize(x)).filter(Boolean);
+  return match[1].split(/[,>+\-]/).map(x=>normalize(x)).filter(Boolean);
 }
 function checkSealSequence(text,technique) {
   if(!Array.isArray(technique.seals)||!technique.seals.length) return {ok:true};
@@ -285,15 +285,15 @@ client.on("messageCreate", async message => {
   if (message.author.bot || !message.guildId) return;
   const content=message.content.trim();
   if (normalize(content).startsWith("!mestre") || normalize(content).startsWith("!renkage")) {
-    try { await handleCommand(message, content.split(/\\s+/).slice(1)); }
+    try { await handleCommand(message, content.split(/\s+/).slice(1)); }
     catch (error) { console.error("Erro no comando:",error); await message.reply("Ocorreu um erro ao executar o comando."); }
     return;
   }
-  if (!/^RP\\s*:/i.test(content)) return;
+  if (!/^RP\s*:/i.test(content)) return;
   const found=await pool.query("SELECT * FROM mestre_sessions WHERE channel_id=$1 AND active=TRUE",[message.channelId]).catch(()=>({rows:[]}));
   const session=found.rows[0];
   if(!session || !(session.player_ids||[]).includes(message.author.id)) return;
-  const actionText=content.replace(/^RP\\s*:/i,"").trim();
+  const actionText=content.replace(/^RP\s*:/i,"").trim();
   if(!actionText) return message.reply("Depois de RP:, descreva a ação.");
   try {
     const c=await syncCombatSheet(pool,message.guildId,message.author.id);
@@ -307,7 +307,7 @@ client.on("messageCreate", async message => {
     const lower=normalize(actionText),targetId=findTarget(message,session);
     const target=targetId?await syncCombatSheet(pool,message.guildId,targetId):null;
     const d20=()=>Math.floor(Math.random()*20)+1;
-    const isGuard=/\\b(bloqueio|bloquear|me defendo|preparo defesa|esquiva|esquivar)\\b/.test(lower);
+    const isGuard=/\b(bloqueio|bloquear|me defendo|preparo defesa|esquiva|esquivar)\b/.test(lower);
     let outcome="",usedReaction=false,modifiedTarget=false;
     if(isGuard) {
       if(!state.reactions[message.author.id]) return message.reply("Sua reação defensiva já foi usada nesta rodada.");
@@ -319,13 +319,13 @@ client.on("messageCreate", async message => {
       const j=(c.known_jutsus||[]).find(x=>lower.includes(normalize(typeof x==="string"?x:(x.name||x.id||""))));
       const tool=c.inventory?.tools?.find(x=>lower.includes(normalize(x.name))&&Number(x.quantity)>0);
       const weapon=c.inventory?.weapons?.find(x=>lower.includes(normalize(x.name)));
-      const moveIntent=/\\b(corro|corre|avanço|avanco|aproximo|aproxima|recuo|recuar|fujo|fugir|movimento)\\b/.test(lower);
-      const attackIntent=/\\b(ataco|atacar|golpeio|golpear|acerto|chuto|soco|corto|cortar|arremesso|lanco|lanço)\\b/.test(lower);
-      const trapIntent=/\\b(preparo|armar|coloco|instalo)\\b/.test(lower)&&/\\b(armadilha|fio|fios)\\b/.test(lower);
-      const detectIntent=/\\b(procuro|procurar|detecto|detectar|examino)\\b/.test(lower)&&/\\b(armadilha|fio|fios)\\b/.test(lower);
+      const moveIntent=/\b(corro|corre|avanço|avanco|aproximo|aproxima|recuo|recuar|fujo|fugir|movimento)\b/.test(lower);
+      const attackIntent=/\b(ataco|atacar|golpeio|golpear|acerto|chuto|soco|corto|cortar|arremesso|lanco|lanço)\b/.test(lower);
+      const trapIntent=/\b(preparo|armar|coloco|instalo)\b/.test(lower)&&/\b(armadilha|fio|fios)\b/.test(lower);
+      const detectIntent=/\b(procuro|procurar|detecto|detectar|examino)\b/.test(lower)&&/\b(armadilha|fio|fios)\b/.test(lower);
       if(moveIntent) {
         if(!actionCost(state,message.author.id,1)) return message.reply("Você já utilizou suas três ações nesta rodada.");
-        const meters=5+(2*Number(c.attributes.vel||1)),retreat=/\\b(recuo|recuar|fujo|fugir)\\b/.test(lower);
+        const meters=5+(2*Number(c.attributes.vel||1)),retreat=/\b(recuo|recuar|fujo|fugir)\b/.test(lower);
         for(const otherId of ids.filter(id=>id!==message.author.id)) {
           const before=getDistance(state,message.author.id,otherId);
           setDistance(state,message.author.id,otherId,retreat?before+meters:before-meters);
@@ -404,10 +404,11 @@ client.on("messageCreate", async message => {
         outcome="Ação narrativa registrada: "+actionText.slice(0,300)+".";
       }
     }
-    c.combat_actions=Number(state.actions[message.author.id]??3);
     await saveCombatSheet(pool,c);
     if(modifiedTarget&&target)await saveCombatSheet(pool,target);
     const roundEnded=resetRoundIfReady(state,ids);
+    c.combat_actions=Number(state.actions[message.author.id]??3);
+    await saveCombatSheet(pool,c);
     const history=Array.isArray(state.history)?state.history:[];
     history.push({user_id:message.author.id,action:actionText,result:outcome,round:state.round,at:new Date().toISOString()});
     state.history=history.slice(-40);
