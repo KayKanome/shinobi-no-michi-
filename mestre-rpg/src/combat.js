@@ -32,6 +32,10 @@ export async function ensureCombatSchema(pool) {
     ALTER TABLE mestre_characters ADD COLUMN IF NOT EXISTS combat_actions INTEGER NOT NULL DEFAULT 3;
     ALTER TABLE mestre_characters ADD COLUMN IF NOT EXISTS combat_reaction BOOLEAN NOT NULL DEFAULT TRUE;
     ALTER TABLE mestre_characters ADD COLUMN IF NOT EXISTS draft JSONB;
+    CREATE TABLE IF NOT EXISTS mestre_combat_sheets (
+      guild_id TEXT NOT NULL, user_id TEXT NOT NULL, data JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY(guild_id,user_id)
+    );
   `);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS mestre_sessions (
@@ -62,21 +66,75 @@ export function resourceBar(current,max,kind="pv") {
   return color.repeat(filled)+"⬛".repeat(10-filled);
 }
 
-export function combatEmbed(session, characters) {
-  const embed=new EmbedBuilder().setColor(0xB85C38).setTitle("⚔️ SHINOBI NO MICHI — COMBATE")
+export function combatEmbed(session) {
+  return new EmbedBuilder().setColor(0xB85C38).setTitle("⚔️ SHINOBI NO MICHI — SESSÃO")
     .setDescription(session.scenario.slice(0,3500)).addFields(
       {name:"📍 Distância inicial",value:"Média distância • 20 metros",inline:true},
       {name:"🎴 Sessão",value:session.title,inline:true}
-    );
-  for(const c of characters){
-    embed.addFields({name:"🥷 "+c.name+" • "+c.clan,value:
-      "❤️ PV "+c.current_pv+"/"+c.max_pv+"\n"+resourceBar(c.current_pv,c.max_pv,"pv")+
-      "\n🔵 CHK "+c.current_chk+"/"+c.max_chk+"\n"+resourceBar(c.current_chk,c.max_chk,"chk")+
-      "\nAções: 3/3 • Reação: disponível\nCondições: "+((c.conditions||[]).join(", ")||"Nenhuma"),inline:true});
-  }
-  return embed.setFooter({text:"Ações de personagem somente por mensagens iniciadas com RP:"});
+    ).setFooter({text:"Fichas de combate são privadas. Ações somente por mensagens iniciadas com RP:"});
 }
 
+export function privateCombatEmbed(character) {
+  const embed=new EmbedBuilder().setColor(0xB85C38).setTitle("🥷 FICHA DE COMBATE — "+character.name)
+    .setDescription("🔒 Visível somente para você. Esta ficha acompanha os dados da Momoka.")
+    .addFields(
+      {name:"Clã • Nível • Estilo",value:[character.clan,"Nível "+character.level,character.primary_style].join(" • ")},
+      {name:"❤️ Pontos de vida",value:character.current_pv+"/"+character.max_pv+"\\n"+resourceBar(character.current_pv,character.max_pv,"pv"),inline:true},
+      {name:"🔵 Chakra",value:character.current_chk+"/"+character.max_chk+"\\n"+resourceBar(character.current_chk,character.max_chk,"chk"),inline:true},
+      {name:"🧬 Atributos",value:Object.entries(character.attributes||{}).map(([k,v])=>k.toUpperCase()+": "+v).join(" • ").slice(0,1000)},
+      {name:"✨ Elemento",value:character.element||"Ainda não definido",inline:true},
+      {name:"📈 Maestrias",value:Object.entries(character.masteries||{}).map(([k,v])=>k+": "+(typeof v==="object"?(v.stage||v.level||"Iniciante"):v)).join("\\n").slice(0,1000)||"Iniciante em todas",inline:true},
+      {name:"📜 Jutsus conhecidos",value:(character.known_jutsus||[]).map(j=>typeof j==="string"?j:j.name).join(", ").slice(0,1000)||"Nenhum cadastrado"},
+      {name:"🎒 Equipamentos",value:JSON.stringify(character.inventory||{}).slice(0,1000)},
+      {name:"⚠️ Condições",value:(character.conditions||[]).join(", ")||"Nenhuma",inline:true}
+    );
+  if(character.image_url) embed.setThumbnail(character.image_url);
+  return embed.setFooter({text:"Atualizada automaticamente a partir da ficha principal da Momoka"});
+}
+
+export async function syncCombatSheet(pool,guildId,userId) {
+  const source=await pool.query("SELECT data FROM shinobi_players WHERE id=$1",[userId]);
+  if(!source.rowCount) return null;
+  const p=source.rows[0].data||{};
+  const attrs=p.attributes||{};
+  const level=Number(p.level||1);
+  const mapped={forca:Number(attrs.forca??1),agilidade:Number(attrs.agilidade??1),vitalidade:Number(attrs.vitalidade??1),inteligencia:Number(attrs.inteligencia??1),percepcao:Number(attrs.percepcao??1),controleChakra:Number(attrs.controleChakra??attrs.controlechakra??1)};
+  const resource=calculateResources(mapped,level);
+  const existing=await pool.query("SELECT data FROM mestre_combat_sheets WHERE guild_id=$1 AND user_id=$2",[guildId,userId]);
+  const old=existing.rows[0]?.data||{};
+  const kit=starterKit(p.element||p.naturezaChakra);
+  const jutsus=p.knownJutsus||p.known_jutsus||p.jutsus||old.known_jutsus||kit.jutsus;
+  const inventory=p.inventory||old.inventory||{weapons:kit.weapons,tools:kit.tools};
+  const next={
+    guild_id:guildId,user_id:userId,name:p.name||old.name||"Shinobi",clan:p.clan||"Sem clã",
+    primary_style:p.style||p.primary_style||old.primary_style||"Ninjutsu",level,rank:p.rank||"Estudante",
+    element:p.element||p.naturezaChakra||old.element||null,image_url:p.imageUrl||p.image_url||"",
+    description:p.description||"",attributes:mapped,masteries:p.masteries||p.maestrias||old.masteries||{},
+    max_pv:resource.maxPv,max_chk:resource.maxChk,
+    current_pv:Math.min(resource.maxPv,old.current_pv??resource.maxPv),
+    current_chk:Math.min(resource.maxChk,old.current_chk??resource.maxChk),
+    inventory,known_jutsus:jutsus,conditions:old.conditions||[],
+    combat_actions:old.combat_actions??3,combat_reaction:old.combat_reaction??true
+  };
+  await pool.query("INSERT INTO mestre_combat_sheets(guild_id,user_id,data,updated_at) VALUES($1,$2,$3::jsonb,NOW()) ON CONFLICT(guild_id,user_id) DO UPDATE SET data=EXCLUDED.data,updated_at=NOW()",[guildId,userId,JSON.stringify(next)]);
+  return next;
+}
+
+export async function createSession(pool,{channelId,guildId,title,scenario,ownerId,playerIds}) {
+  const chars=[];
+  for(const userId of playerIds){
+    const sheet=await syncCombatSheet(pool,guildId,userId);
+    if(!sheet) throw new Error("Todos os participantes precisam ter personagem registrado na Momoka.");
+    chars.push(sheet);
+  }
+  const state={distanceMeters:20,distanceCategory:"Média",round:1,turnIndex:0,actions:{},reactions:{}};
+  await pool.query(`INSERT INTO mestre_sessions(channel_id,guild_id,title,scenario,player_ids,state,active,owner_id)
+    VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,TRUE,$7)
+    ON CONFLICT(channel_id) DO UPDATE SET title=EXCLUDED.title,scenario=EXCLUDED.scenario,
+    player_ids=EXCLUDED.player_ids,state=EXCLUDED.state,active=TRUE,owner_id=EXCLUDED.owner_id,updated_at=NOW()`,
+    [channelId,guildId,title,scenario,JSON.stringify(playerIds),JSON.stringify(state),ownerId]);
+  return chars;
+}
 export async function createSession(pool,{channelId,guildId,title,scenario,ownerId,playerIds}) {
   const chars=await pool.query("SELECT * FROM mestre_characters WHERE guild_id=$1 AND owner_id = ANY($2::text[])",[guildId,playerIds]);
   if(chars.rowCount!==playerIds.length) throw new Error("Todos os jogadores precisam ter uma ficha criada na Momoka/Renkage antes da sessão.");
