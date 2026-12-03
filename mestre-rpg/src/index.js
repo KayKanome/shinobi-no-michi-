@@ -374,7 +374,7 @@ client.on("messageCreate", async message => {
       } else if(j) {
         const technique=typeof j==="string"?{name:j,cost:1,baseDamage:0,actions:1,range:10,seals:[]}:j;
         const rankCost=JUTSU_RANK_COST[String(technique.rank||"").toUpperCase()]??Number(technique.cost??1);
-        const cost=Math.max(1,rankCost-masteryCostReduction(c,technique)),actionsNeeded=Math.max(1,Number(technique.actions||1));
+        const cost=Math.max(1,rankCost-masteryCostReduction(c,technique)),actionsNeeded=technique.type==="defense"?0:Math.max(1,Number(technique.actions||1));
         if(c.current_chk<cost)return message.reply("CHK insuficiente para "+technique.name+".");
         if(target&&Number(technique.range||0)>0&&getDistance(state,message.author.id,targetId)>Number(technique.range))return message.reply("O alvo está fora do alcance de "+technique.name+". Distância: "+getDistance(state,message.author.id,targetId)+" m.");
         const seals=checkSealSequence(actionText,technique);
@@ -405,8 +405,8 @@ client.on("messageCreate", async message => {
             const attack=d20()+Number(c.attributes.nin||1),def=targetDefense(target,state,targetId,"chakra",d20),margin=attack-def.total;
             if(margin>0) {
               const damage=Number(technique.baseDamage)+Math.floor(margin/3);
-              target.current_pv=Math.max(0,target.current_pv-damage);modifiedTarget=true;
-              outcome=technique.name+" acertou ("+attack+" vs "+def.total+"; "+def.mode+"). Dano: "+damage+" PV.";
+              const damageText=applyDamage(target,damage,def.mode);modifiedTarget=true;
+              outcome=technique.name+" acertou ("+attack+" vs "+def.total+"; "+def.mode+"). "+damageText;
             } else outcome=technique.name+" foi evitado ("+attack+" vs "+def.total+"; "+def.mode+").";
           } else outcome=technique.name+" executado. Custo: "+cost+" CHK. "+(technique.effect||"");
         }
