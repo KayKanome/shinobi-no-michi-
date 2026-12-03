@@ -215,45 +215,40 @@ client.on("interactionCreate", async interaction => {
 
 client.on("messageCreate", async message => {
   if (message.author.bot || !message.guildId) return;
-  const content = message.content.trim();
+  const content=message.content.trim();
   if (normalize(content).startsWith("!mestre") || normalize(content).startsWith("!renkage")) {
-    try { await handleCommand(message, content.split(/\s+/).slice(1)); }
+    try { await handleCommand(message, content.split(/\\s+/).slice(1)); }
     catch (error) { console.error("Erro no comando:", error); await message.reply("Ocorreu um erro ao executar o comando. Confira os logs."); }
     return;
   }
-  const campaign = await getCampaign(message.channelId).catch(error => { console.error(error); return null; });
-  if (!campaign) {
-    if (message.mentions.has(client.user)) {
-      try { const prompt=content.replace(/<@!?\d+>/g,"").trim(); const answer=await callGM([{role:"user",content:message.author.username+" conversa fora do RP: "+prompt}],"Conversa social fora de campanha. Não controle personagens nem altere fichas."); await replyLong(message,answer.narration || "Estou por aqui. Quer conversar ou começar uma aventura?"); }
-      catch(error){console.error("Erro na conversa fora do RP:",error);}
-    }
-    return;
-  }
+  // O mestre nunca interpreta conversa comum: somente RP: inicia uma ação.
+  if (!/^RP\\s*:/i.test(content)) return;
+  const found=await pool.query("SELECT * FROM mestre_sessions WHERE channel_id=$1 AND active=TRUE",[message.channelId]).catch(()=>({rows:[]}));
+  const session=found.rows[0];
+  if(!session || !(session.player_ids||[]).includes(message.author.id)) return;
+  const actionText=content.replace(/^RP\\s*:/i,"").trim();
+  if(!actionText) return message.reply("Depois de RP:, descreva a ação do seu personagem.");
   try {
-    if (campaign.mode === "private" && !(campaign.player_ids || []).includes(message.author.id)) return;
-    const character = await getCharacter(message.guildId, message.author.id);
-    const playerContext = character
-      ? message.author.username + ": personagem " + character.name + "; clã " + character.clan + "; especialização " + character.primary_style + "; atributos " + JSON.stringify(character.attributes)
-      : message.author.username + ": ainda não criou ficha";
-    const history = Array.isArray(campaign.history) ? campaign.history.slice(-18) : [];
-    history.push({ role: "user", content: message.author.username + " diz/faz: " + content });
+    const character=await getCharacter(message.guildId,message.author.id);
+    if(!character) return message.reply("Sua ficha não foi encontrada. Consulte a Momoka na área Personagem.");
+    const history=Array.isArray(session.state?.history)?session.state.history.slice(-12):[];
+    const context="Personagem: "+character.name+"; clã: "+character.clan+"; elemento: "+(character.element||"não definido")+
+      "; atributos: "+JSON.stringify(character.attributes)+"; PV: "+character.current_pv+"/"+character.max_pv+
+      "; CHK: "+character.current_chk+"/"+character.max_chk+"; inventário: "+JSON.stringify(character.inventory)+
+      "; jutsus: "+JSON.stringify(character.known_jutsus)+"; condições: "+JSON.stringify(character.conditions);
+    const prompt="Sessão: "+session.title+". Cenário: "+session.scenario+
+      ". Distância atual: "+(session.state?.distanceMeters??20)+" metros. Ações disponíveis: "+(character.combat_actions??3)+
+      ". Interprete apenas a ação declarada; não invente itens ou jutsus nem altere recursos sem regra explícita. "+
+      "Responda em JSON: narration, action_type, attribute, target_name, needs_opposed_check, base_damage, chk_cost, condition. Ação: "+actionText;
+    history.push({role:"user",content:prompt+" Contexto: "+context});
     await message.channel.sendTyping();
-    const result = await callGM(history, playerContext);
-    let narration = result.narration || "O mundo aguarda sua próxima ação.";
-    if (result.needs_roll && result.skill && SKILLS[result.skill]) {
-      if (character) {
-        const skill = SKILLS[result.skill];
-        const check = resolveCheck({ attributeValue: Number(character.attributes[skill.attribute] || 0), skillBonus: getSkillBonus(character, result.skill), clanBonus: getClanBonus(character, result.skill), difficulty: Number(result.difficulty) || 15 });
-        narration += "\n\n" + formatCheck(check, skill.label);
-        narration += check.success ? "\n**Resultado:** você consegue realizar a ação." : "\n**Resultado:** a ação não sai como planejado; a situação muda.";
-      } else narration += "\n\nCrie sua ficha com !renkage criar para realizar testes.";
-    }
-    await replyLong(message, narration);
-    history.push({ role: "assistant", content: JSON.stringify(result) });
-    await pool.query("UPDATE mestre_campaigns SET history=$1::jsonb,updated_at=NOW() WHERE channel_id=$2", [JSON.stringify(history.slice(-20)), message.channelId]);
-  } catch (error) {
-    console.error("Erro no Mestre IA:", error);
-    await message.reply("Não consegui conduzir a cena agora. A campanha continua salva; tente novamente.");
+    const result=await callGM(history,context);
+    await message.reply({content:"**"+character.name+"**\\n"+String(result.narration||"A ação foi registrada.").slice(0,1600),allowedMentions:{repliedUser:false}});
+    history.push({role:"assistant",content:JSON.stringify(result)});
+    await pool.query("UPDATE mestre_sessions SET state=$1::jsonb,updated_at=NOW() WHERE channel_id=$2",[JSON.stringify({...session.state,history:history.slice(-14)}),message.channelId]);
+  } catch(error) {
+    console.error("Erro ao interpretar ação RP:",error);
+    await message.reply("Não consegui interpretar essa ação. A sessão continua salva; tente novamente com RP:.").catch(()=>{});
   }
 });
 
