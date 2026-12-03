@@ -91,15 +91,15 @@ export function combatEmbed(session) {
 
 export function privateCombatEmbed(c) {
   const e=new EmbedBuilder().setColor(0xB85C38).setTitle("🥷 FICHA DE COMBATE — "+c.name)
-    .setDescription("🔒 Ficha privada. Sincronizada com a ficha principal da Momoka.")
+    .setDescription("🔒 Ficha privada, visível somente para você. Sincronizada com a ficha principal da Momoka.")
     .addFields(
       {name:"Clã • Nível • Especialização",value:[c.clan,"Nível "+c.level,c.primary_style].join(" • ")},
-      {name:"❤️ PV",value:c.current_pv+"/"+c.max_pv+"\n"+resourceBar(c.current_pv,c.max_pv,"pv"),inline:true},
-      {name:"🔵 CHK",value:c.current_chk+"/"+c.max_chk+"\n"+resourceBar(c.current_chk,c.max_chk,"chk"),inline:true},
+      {name:"❤️ PV • Pontos de vida",value:c.current_pv+"/"+c.max_pv+"\n"+resourceBar(c.current_pv,c.max_pv,"pv"),inline:true},
+      {name:"🔵 CHK • Chakra",value:c.current_chk+"/"+c.max_chk+"\n"+resourceBar(c.current_chk,c.max_chk,"chk"),inline:true},
       {name:"🧬 Atributos",value:Object.entries(c.attributes||{}).map(([k,v])=>(ATTRIBUTE_LABELS[k]||k)+": "+v).join("\n").slice(0,1000)},
       {name:"✨ Elemento",value:c.element||"Não definido",inline:true},
       {name:"📈 Maestrias",value:Object.entries(c.masteries||{}).map(([k,v])=>k+": "+(typeof v==="object"?(v.stage||v.level||"Iniciante"):v)).join("\n").slice(0,1000)||"Iniciante em todas",inline:true},
-      {name:"📜 Jutsus",value:(c.known_jutsus||[]).map(j=>typeof j==="string"?j:j.name).join(", ").slice(0,1000)||"Nenhum"},
+      {name:"📜 Jutsus conhecidos",value:(c.known_jutsus||[]).map(j=>typeof j==="string"?j:j.name).join(", ").slice(0,1000)||"Nenhum"},
       {name:"⚔️ Armas",value:(c.inventory?.weapons||[]).map(x=>x.name+" ×"+x.quantity).join(", ")||"Nenhuma",inline:true},
       {name:"🎯 Ferramentas",value:(c.inventory?.tools||[]).map(x=>x.name+" ×"+x.quantity).join(", ")||"Nenhuma",inline:true},
       {name:"⚠️ Condições",value:(c.conditions||[]).join(", ")||"Nenhuma",inline:true},
