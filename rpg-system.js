@@ -23,6 +23,10 @@ const ensureRpg = player => {
   player.clan ??= "Sem clã";
   player.puppet ??= null;
   player.companion ??= null;
+  player.element ??= null;
+  player.knownJutsus ??= [];
+  player.masteries ??= { ninjutsu: 0, genjutsu: 0, armas: 0, ferramentas: 0, armadilhas: 0, marionetes: 0 };
+  player.inventory ??= null;
 };
 const attributeKey = input => Object.keys(ATTRIBUTES).find(key => normalize(key) === normalize(input) || normalize(ATTRIBUTES[key]) === normalize(input));
 
@@ -32,7 +36,7 @@ export async function handleRpgCommand({ from, text, repository }) {
   const [rawCommand, ...args] = raw.slice(1).split(/\s+/);
   const command = normalize(rawCommand);
   const player = await repository.getPlayer(from);
-  const commands = ["rpg", "estilo", "clan", "cla", "atributos", "distribuir", "marionete", "companheiro", "batalha"];
+  const commands = ["rpg", "estilo", "clan", "cla", "atributos", "distribuir", "marionete", "companheiro", "batalha", "elemento", "jutsu", "maestria"];
   if (!commands.includes(command)) return null;
   if (!player) return "Você ainda não tem ficha. Crie uma com !registrar SeuNome.";
   ensureRpg(player);
@@ -46,6 +50,9 @@ export async function handleRpgCommand({ from, text, repository }) {
     "• !marionete nome — criar sua marionete (estilo Marionetista)",
     "• !companheiro nome — criar companheiro (clã Inuzuka)",
     "• !batalha — regras e comandos de combate",
+    "• !elemento — sortear natureza de chakra",
+    "• !jutsu — consultar e aprender jutsus de teste",
+    "• !maestria — consultar ou treinar especializações",
     "",
     "No teste, as escolhas são livres. No lançamento, clãs e especializações poderão ser obtidos por rolagem com raridades e limites."
   ].join("\n");
@@ -95,6 +102,49 @@ export async function handleRpgCommand({ from, text, repository }) {
     player.attributePoints -= amount;
     await repository.savePlayer(player);
     return `**${ATTRIBUTES[key]}** aumentou de ${current} para ${current + amount}. Pontos restantes: ${player.attributePoints}.`;
+  }
+
+  if (command === "elemento") {
+    const elements=["Fogo","Água","Vento","Relâmpago","Terra"];
+    if(player.element) return "Sua natureza de chakra já foi definida: **"+player.element+"**. Para o teste, peça à administração para reiniciar a ficha se quiser sortear novamente.";
+    player.element=elements[Math.floor(Math.random()*elements.length)];
+    await repository.savePlayer(player);
+    return "🌪️ Sua natureza de chakra sorteada foi **"+player.element+"**!";
+  }
+
+  if (command === "jutsu") {
+    const catalog=[
+      {id:"bunshin",name:"Bunshin no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:10,actions:1,seals:["Bode","Carneiro"],effect:"Imagem ilusória simples."},
+      {id:"henge",name:"Henge no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:0,actions:1,seals:["Cão","Javali","Carneiro"],effect:"Transformação de aparência."},
+      {id:"kawarimi",name:"Kawarimi no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:0,actions:1,seals:["Boi","Cão","Cobra"],effect:"Técnica defensiva."},
+      {id:"elemental",name:"Projétil Elemental de Treino",rank:"D",element:player.element||"Neutro",cost:3,baseDamage:4,range:20,actions:1,seals:["Cobra","Carneiro","Macaco"],effect:"Ataque elemental básico."}
+    ];
+    const sub=normalize(args[0]||"");
+    if(sub==="aprender"){
+      const key=normalize(args.slice(1).join(" "));
+      const selected=catalog.find(j=>normalize(j.id)===key||normalize(j.name)===key);
+      if(!selected) return "Jutsu de teste não encontrado. Opções: "+catalog.map(j=>j.id).join(", ")+". Use !jutsu aprender bunshin.";
+      if(player.knownJutsus.some(j=>j.id===selected.id)) return "Você já conhece **"+selected.name+"**.";
+      player.knownJutsus.push(selected);
+      await repository.savePlayer(player);
+      return "📜 Jutsu aprendido: **"+selected.name+"**. A ficha de combate será sincronizada na próxima atualização.";
+    }
+    return ["*JUTSUS CONHECIDOS*",...(player.knownJutsus||[]).map(j=>"• "+(j.name||j)), "", "Aprender um jutsu de teste: !jutsu aprender bunshin"].join("\\n");
+  }
+
+  if (command === "maestria") {
+    const labels={ninjutsu:"Ninjutsu",genjutsu:"Genjutsu",armas:"Armas",ferramentas:"Ferramentas",armadilhas:"Armadilhas e selos",marionetes:"Marionetes"};
+    const thresholds=[["Iniciante",0],["Aprendiz",5],["Experiente",15],["Especialista",30],["Mestre",50]];
+    const sub=normalize(args[0]||"");
+    const key=Object.keys(labels).find(k=>normalize(k)===normalize(args[1]||args[0])||normalize(labels[k])===normalize(args[1]||args[0]));
+    if(sub==="treinar"&&key){
+      player.masteries[key]=Math.min(50,Number(player.masteries[key]||0)+1);
+      await repository.savePlayer(player);
+      const points=player.masteries[key];
+      const stage=thresholds.filter(([,required])=>points>=required).at(-1)[0];
+      return "📈 Maestria em **"+labels[key]+"**: "+points+"/50 — **"+stage+"**. A ficha de combate será sincronizada automaticamente na próxima consulta/ação.";
+    }
+    return ["*MAESTRIAS*",...Object.entries(labels).map(([k,label])=>{const points=Number(player.masteries[k]||0);const stage=thresholds.filter(([,required])=>points>=required).at(-1)[0];return "• "+label+": "+stage+" ("+points+"/50)";}),"", "Treino de teste: !maestria treinar ninjutsu"].join("\\n");
   }
 
   if (command === "marionete") {
