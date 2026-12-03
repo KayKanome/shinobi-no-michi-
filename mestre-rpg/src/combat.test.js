@@ -7,7 +7,7 @@ test("combat resources follow the approved PV and CHK formulas",()=>{
 });
 
 test("resource bars always contain ten segments",()=>{
-  assert.equal([...resourceBar(100,100)].length,20);
+  assert.equal([...resourceBar(100,100)].length,10);
   assert.equal(resourceBar(0,100).split("⬛").length-1,10);
 });
 
