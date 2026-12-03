@@ -103,7 +103,8 @@ export async function syncCombatSheet(pool,guildId,userId) {
   const existing=await pool.query("SELECT data FROM mestre_combat_sheets WHERE guild_id=$1 AND user_id=$2",[guildId,userId]);
   const old=existing.rows[0]?.data||{};
   const kit=starterKit(p.element||p.naturezaChakra);
-  const jutsus=p.knownJutsus||p.known_jutsus||p.jutsus||old.known_jutsus||kit.jutsus;
+  const momokaJutsus=p.knownJutsus||p.known_jutsus||p.jutsus;
+  const jutsus=Array.isArray(momokaJutsus)&&momokaJutsus.length?momokaJutsus:(old.known_jutsus?.length?old.known_jutsus:kit.jutsus);
   const inventory=p.inventory||old.inventory||{weapons:kit.weapons,tools:kit.tools};
   const next={
     guild_id:guildId,user_id:userId,name:p.name||old.name||"Shinobi",clan:p.clan||"Sem clã",
