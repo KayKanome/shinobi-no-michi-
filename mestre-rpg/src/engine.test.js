@@ -109,3 +109,10 @@ test("sessão não começa sem clã e especialização sorteados", async () => {
   const pool=fakePool({"discord:1":{name:"A",clan:"Sem clã",style:null,attributes:{}},"discord:2":{name:"B",clan:"Uchiha",style:"Ninjutsu",attributes:{}}});
   await assert.rejects(()=>createSession(pool,{channelId:"x",guildId:"g",title:"x",scenario:"x",ownerId:"1",playerIds:["1","2"]}),/sortear o clã e a especialização/);
 });
+
+
+test("sessão bloqueia fichas com pontos iniciais ainda não distribuídos", async () => {
+  const base={clan:"Hyūga",style:"Taijutsu",level:1,attributePoints:6,initialAttributePointsRemaining:6,attributes:{tai:1,nin:1,gen:1,con:1,vel:1,per:1}};
+  const pool=fakePool({"discord:1":{...base,name:"A"},"discord:2":{...base,name:"B",attributePoints:0,initialAttributePointsRemaining:0}});
+  await assert.rejects(()=>createSession(pool,{channelId:"x",guildId:"g",title:"x",scenario:"x",ownerId:"1",playerIds:["1","2"]}),/distribuir os pontos de atributo/);
+});
