@@ -341,7 +341,7 @@ function shinobiPlayerEmbed(player) {
     .setDescription("Esta é sua ficha principal. O Renkage sincroniza estes dados com a ficha privada de combate.")
     .addFields(
       {name:"Clã • Nível • Patente",value:[player.clan||"Sem clã","Nv. "+(player.level||1),player.rank||"Estudante"].join(" • ")},
-      {name:"Estilo principal",value:player.style||"Não definido",inline:true},
+      {name:"Especialização principal",value:player.style||"Ainda não sorteada",inline:true},
       {name:"Elemento",value:player.element||"Não sorteado",inline:true},
       {name:"Atributos",value:Object.entries({tai:"TAI",nin:"NIN",gen:"GEN",con:"CON",vel:"VEL",per:"PER"}).map(([k,label])=>label+": **"+(attrs[k]??1)+"**").join("\n").slice(0,1000)},
       {name:"Maestrias",value:Object.entries({ninjutsu:"Ninjutsu",genjutsu:"Genjutsu",armas:"Armas",ferramentas:"Ferramentas",armadilhas:"Armadilhas",marionetes:"Marionetes"}).map(([k,label])=>label+": "+(masters[k]||0)+"/50").join("\\n")},
@@ -358,7 +358,8 @@ function shinobiSheetControls(ownerId,player) {
   );
   const select=new StringSelectMenuBuilder().setCustomId("rp:attrselect:"+ownerId).setPlaceholder("Escolha um atributo para distribuir pontos")
     .addOptions(Object.entries(attrs).map(([value,label])=>({label,value,description:"Pontos disponíveis: "+(player.attributePoints??0)})));
-  return [buttons,new ActionRowBuilder().addComponents(select)];
+  const styleRow=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("rp:styleroll:"+ownerId).setLabel("Sortear especialização").setEmoji("🎴").setStyle(ButtonStyle.Primary).setDisabled(Boolean(player.style)));
+  return [buttons,new ActionRowBuilder().addComponents(select),styleRow];
 }
 function rpCharacterPanel(ownerId, character) {
   const embed = new EmbedBuilder().setColor(0xD98BB8).setTitle(`🎭 ${character.name}`).setDescription((character.description || "Sem descrição cadastrada.") + "\n\n**Personagem ativo para RP.** Para interpretar, escreva `RP:` seguido da sua mensagem no canal.").addFields({ name: "Apresentação", value: character.introduction || "Nenhuma apresentação cadastrada." }).setFooter({ text: "Personagem ativo • Painel privado" });
@@ -577,9 +578,12 @@ export async function setupSocialInteractions(client, repository) {
           const keys=["tai","nin","gen","con","vel","per"];
           if(!keys.includes(attribute)||!Number.isInteger(amount)||amount<1||amount>Number(player.attributePoints||0)) return interaction.reply({content:"Quantidade ou atributo inválido. Confira seus pontos disponíveis na ficha.",ephemeral:true});
           const current=Number(player.attributes?.[attribute]??1);
-          if(current+amount>10) return interaction.reply({content:"O limite de cada atributo no teste é 10.",ephemeral:true});
+          const initialRemaining=Number(player.initialAttributePointsRemaining??0);
+          const cap=initialRemaining>0?4:10;
+          if(current+amount>cap) return interaction.reply({content:initialRemaining>0?"Na criação, cada atributo pode chegar no máximo a 4.":"O limite de cada atributo é 10.",ephemeral:true});
           player.attributes={...(player.attributes||{}),[attribute]:current+amount};
           player.attributePoints=Number(player.attributePoints||0)-amount;
+          player.initialAttributePointsRemaining=Math.max(0,initialRemaining-amount);
           await repository.savePlayer(player);
           return interaction.reply({embeds:[shinobiPlayerEmbed(player)],components:shinobiSheetControls(ownerId,player),ephemeral:true});
         }
@@ -608,6 +612,15 @@ export async function setupSocialInteractions(client, repository) {
           if(!player?.clanDraft||!Number.isInteger(index)||!player.clanDraft.options[index]) return interaction.reply({content:"Esse sorteio expirou. Abra a ficha e sorteie novamente.",ephemeral:true});
           player.clan=player.clanDraft.options[index];
           delete player.clanDraft;
+          await repository.savePlayer(player);
+          return interaction.update({embeds:[shinobiPlayerEmbed(player)],components:shinobiSheetControls(ownerId,player)});
+        }
+        if (interaction.isButton() && parts[1] === "styleroll") {
+          const player=await repository.getPlayer("discord:"+ownerId);
+          if(!player) return interaction.reply({content:"Crie primeiro sua ficha shinobi.",ephemeral:true});
+          if(player.style) return interaction.reply({content:"Sua especialização já foi definida: **"+player.style+"**.",ephemeral:true});
+          const styles=["Ninjutsu","Genjutsu","Taijutsu","Médico","Marionetista","Especialista em Armamentos"];
+          player.style=styles[Math.floor(Math.random()*styles.length)];
           await repository.savePlayer(player);
           return interaction.update({embeds:[shinobiPlayerEmbed(player)],components:shinobiSheetControls(ownerId,player)});
         }
@@ -656,8 +669,13 @@ export async function setupSocialInteractions(client, repository) {
           let shinobi=await repository.getPlayer(playerId);
           if(!shinobi){
             shinobi={id:playerId,name,village:"Konohagakure",clan:"Sem clã",rank:"Estudante",level:1,xp:0,ryos:100,chakra:100,maxChakra:100,style:null,
-              attributes:{tai:1,nin:1,gen:1,con:1,vel:1,per:1},attributeSchemaVersion:2,attributePoints:6,
-              element:null,knownJutsus:[],masteries:{ninjutsu:0,genjutsu:0,armas:0,ferramentas:0,armadilhas:0,marionetes:0},inventory:null,
+              attributes:{tai:1,nin:1,gen:1,con:1,vel:1,per:1},attributeSchemaVersion:2,attributePoints:6,initialAttributePointsRemaining:6,
+              element:null,knownJutsus:[
+              {id:"bunshin",name:"Bunshin no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:10,actions:1,seals:["Bode","Carneiro"],effect:"Imagem ilusória simples."},
+              {id:"henge",name:"Henge no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:0,actions:1,seals:["Cão","Javali","Carneiro"],effect:"Transformação de aparência."},
+              {id:"kawarimi",name:"Kawarimi no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:0,actions:1,seals:["Boi","Cão","Cobra"],effect:"Técnica defensiva."},
+              {id:"elemental",name:"Projétil Elemental de Treino",rank:"D",element:"Variável",cost:3,baseDamage:4,range:20,actions:1,seals:["Cobra","Carneiro","Macaco"],effect:"Ataque elemental básico."}
+            ],masteries:{ninjutsu:0,genjutsu:0,armas:0,ferramentas:0,armadilhas:0,marionetes:0},inventory:null,
               imageUrl,description:character.description,puppet:null,companion:null,missionsCompleted:0,lastTrainingAt:null,lastMissionAt:null};
             await repository.savePlayer(shinobi);
           } else {
