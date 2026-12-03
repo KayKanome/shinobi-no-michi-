@@ -352,22 +352,48 @@ function drawClanOptions(history=[]) {
   for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
   return pool.slice(0,3);
 }
-function shinobiPlayerEmbed(player) {
-  const attrs=player.attributes||{}, masters=player.masteries||{};
-  return new EmbedBuilder().setColor(0xB85C38).setTitle("🥷 FICHA SHINOBI — "+player.name)
-    .setDescription("Esta é sua ficha principal. O Renkage sincroniza estes dados com a ficha privada de combate.")
+function shinobiPlayerEmbed(player, portraitUrl = null) {
+  const attrs = player.attributes || {};
+  const masters = player.masteries || {};
+  const masteryLabels = {
+    ninjutsu: "Ninjutsu",
+    genjutsu: "Genjutsu",
+    armas: "Armas",
+    ferramentas: "Ferramentas",
+    armadilhas: "Armadilhas",
+    marionetes: "Marionetes"
+  };
+  const progressBar = value => {
+    const points = Math.max(0, Math.min(50, Number(value) || 0));
+    const filled = Math.round(points / 10);
+    return "▰".repeat(filled) + "▱".repeat(10 - filled) + "  " + points + "/50";
+  };
+  const activePuppet = (player.puppets || []).find(p => p.id === player.activePuppetId);
+  const embed = new EmbedBuilder()
+    .setColor(0x26364A)
+    .setTitle("🥷  " + player.name)
+    .setDescription("**FICHA SHINOBI**  ·  " + (player.village || "Dawnagakure") + "\nSua jornada, suas técnicas e sua evolução.")
     .addFields(
-      {name:"Clã • Nível • Patente",value:[player.clan||"Sem clã","Nv. "+(player.level||1),player.rank||"Estudante"].join(" • ")},
-      {name:"Especialização principal",value:player.style||"Ainda não sorteada",inline:true},
-      {name:"Elemento",value:player.element||"Não sorteado",inline:true},
-      {name:"Atributos",value:Object.entries({tai:"TAI",nin:"NIN",gen:"GEN",con:"CON",vel:"VEL",per:"PER"}).map(([k,label])=>label+": **"+(attrs[k]??1)+"**").join("\n").slice(0,1000)},
-      {name:"Maestrias",value:Object.entries({ninjutsu:"Ninjutsu",genjutsu:"Genjutsu",armas:"Armas",ferramentas:"Ferramentas",armadilhas:"Armadilhas",marionetes:"Marionetes"}).map(([k,label])=>label+": "+(masters[k]||0)+"/50").join("\\n")},
-      {name:"Jutsus conhecidos",value:(player.knownJutsus||[]).map(j=>typeof j==="string"?j:j.name).join(", ").slice(0,1000)||"Nenhum cadastrado"},
-      {name:"Pontos de atributo",value:String(player.attributePoints??0),inline:true},
-      {name:"Marionete ativa",value:(player.puppets||[]).find(p=>p.id===player.activePuppetId)?(()=>{const p=player.puppets.find(x=>x.id===player.activePuppetId);return p.name+" — "+p.integrity+"/100 • "+(p.equipped||[]).length+"/"+p.slots+" compartimentos";})():"Nenhuma",inline:true}
-    ).setFooter({text:"Use os botões para sortear clã, especialização e elemento; os dados são sincronizados pelo Renkage."});
+      { name: "🏯 CLÃ", value: "**" + (player.clan || "Sem clã") + "**", inline: true },
+      { name: "⭐ NÍVEL", value: "**" + (player.level || 1) + "**", inline: true },
+      { name: "🎖️ PATENTE", value: "**" + (player.rank || "Estudante") + "**", inline: true },
+      { name: "🎴 ESPECIALIZAÇÃO", value: player.style || "Ainda não sorteada", inline: true },
+      { name: "🌪️ ELEMENTO", value: player.element || "Não sorteado", inline: true },
+      { name: "✨ PONTOS LIVRES", value: "**" + (player.attributePoints ?? 0) + "**", inline: true },
+      { name: "⚔️ TAI", value: "**" + (attrs.tai ?? 1) + "**\nTaijutsu", inline: true },
+      { name: "🌀 NIN", value: "**" + (attrs.nin ?? 1) + "**\nNinjutsu", inline: true },
+      { name: "🪞 GEN", value: "**" + (attrs.gen ?? 1) + "**\nGenjutsu", inline: true },
+      { name: "🔷 CON", value: "**" + (attrs.con ?? 1) + "**\nControle de Chakra", inline: true },
+      { name: "💨 VEL", value: "**" + (attrs.vel ?? 1) + "**\nVelocidade", inline: true },
+      { name: "👁️ PER", value: "**" + (attrs.per ?? 1) + "**\nPercepção", inline: true },
+      { name: "📈 MAESTRIAS", value: Object.entries(masteryLabels).map(([key, label]) => "**" + label + "**\n" + progressBar(masters[key])).join("\n\n"), inline: false },
+      { name: "📜 JUTSUS CONHECIDOS", value: (player.knownJutsus || []).map(j => typeof j === "string" ? j : j.name).filter(Boolean).join("  ·  ").slice(0, 1000) || "Nenhum jutsu cadastrado", inline: false },
+      { name: "🪆 MARIONETE ATIVA", value: activePuppet ? "**" + activePuppet.name + "**\nIntegridade: " + (activePuppet.integrity ?? 100) + "/100  ·  Compartimentos: " + (activePuppet.equipped || []).length + "/" + (activePuppet.slots || 2) : "Nenhuma", inline: true }
+    )
+    .setFooter({ text: "Shinobi no Michi  •  Ficha principal sincronizada com Renkage" });
+  if (portraitUrl) embed.setThumbnail(portraitUrl);
+  return embed;
 }
-
 function shinobiSheetControls(ownerId,player) {
   const attrs={tai:"TAI — Taijutsu",nin:"NIN — Ninjutsu",gen:"GEN — Genjutsu",con:"CON — Controle de Chakra",vel:"VEL — Velocidade",per:"PER — Percepção"};
   const buttons=new ActionRowBuilder().addComponents(
@@ -562,7 +588,7 @@ export async function setupSocialInteractions(client, repository) {
           if(requested.id!==interaction.user.id&&!isAdmin)return interaction.reply({content:"Somente a administração pode consultar a ficha de outra pessoa.",ephemeral:true});
           const player=await repository.getPlayer("discord:"+requested.id);
           if(!player)return interaction.reply({content:"Esse jogador ainda não possui uma ficha shinobi.",ephemeral:true});
-          return interaction.reply({embeds:[shinobiPlayerEmbed(player)]});
+          return interaction.reply({embeds:[shinobiPlayerEmbed(player, player.imageUrl || requested.displayAvatarURL({ extension: "png", size: 512 }))]});
         }
 
         if (Object.hasOwn(SOCIAL_COMMANDS, interaction.commandName)) {
@@ -590,7 +616,7 @@ export async function setupSocialInteractions(client, repository) {
         if (interaction.isButton() && parts[1] === "shinobi") {
           const player = await repository.getPlayer("discord:" + ownerId);
           if (!player) return interaction.reply({ content: "Você ainda não tem uma ficha shinobi. Registre-se com !registrar SeuNome e volte aqui.", ephemeral: true });
-          return interaction.reply({embeds:[shinobiPlayerEmbed(player)],components:shinobiSheetControls(ownerId,player),ephemeral:true});
+          return interaction.reply({embeds:[shinobiPlayerEmbed(player, player.imageUrl || interaction.user.displayAvatarURL({ extension: "png", size: 512 }))],components:shinobiSheetControls(ownerId,player),ephemeral:true});
         }
         if (interaction.isStringSelectMenu() && parts[1] === "attrselect") {
           const attribute=interaction.values[0];
@@ -613,7 +639,7 @@ export async function setupSocialInteractions(client, repository) {
           player.attributePoints=Number(player.attributePoints||0)-amount;
           player.initialAttributePointsRemaining=Math.max(0,initialRemaining-amount);
           await repository.savePlayer(player);
-          return interaction.reply({embeds:[shinobiPlayerEmbed(player)],components:shinobiSheetControls(ownerId,player),ephemeral:true});
+          return interaction.reply({embeds:[shinobiPlayerEmbed(player, player.imageUrl || interaction.user.displayAvatarURL({ extension: "png", size: 512 }))],components:shinobiSheetControls(ownerId,player),ephemeral:true});
         }
         if (interaction.isButton() && parts[1] === "clanroll") {
           const player=await repository.getPlayer("discord:"+ownerId);
@@ -642,7 +668,7 @@ export async function setupSocialInteractions(client, repository) {
           player.clan=player.clanDraft.options[index];
           delete player.clanDraft;
           await repository.savePlayer(player);
-          return interaction.update({embeds:[shinobiPlayerEmbed(player)],components:shinobiSheetControls(ownerId,player)});
+          return interaction.update({embeds:[shinobiPlayerEmbed(player, player.imageUrl || interaction.user.displayAvatarURL({ extension: "png", size: 512 }))],components:shinobiSheetControls(ownerId,player)});
         }
         if (interaction.isButton() && parts[1] === "styleroll") {
           const player=await repository.getPlayer("discord:"+ownerId);
@@ -651,7 +677,7 @@ export async function setupSocialInteractions(client, repository) {
           const styles=["Ninjutsu","Genjutsu","Taijutsu","Médico","Marionetista","Especialista em Armamentos"];
           player.style=styles[Math.floor(Math.random()*styles.length)];
           await repository.savePlayer(player);
-          return interaction.update({embeds:[shinobiPlayerEmbed(player)],components:shinobiSheetControls(ownerId,player)});
+          return interaction.update({embeds:[shinobiPlayerEmbed(player, player.imageUrl || interaction.user.displayAvatarURL({ extension: "png", size: 512 }))],components:shinobiSheetControls(ownerId,player)});
         }
         if (interaction.isButton() && parts[1] === "elementroll") {
           const player=await repository.getPlayer("discord:"+ownerId);
@@ -659,7 +685,7 @@ export async function setupSocialInteractions(client, repository) {
           if(player.element) return interaction.reply({content:"Sua natureza já foi definida: **"+player.element+"**.",ephemeral:true});
           player.element=CHAKRA_ELEMENTS[Math.floor(Math.random()*CHAKRA_ELEMENTS.length)];
           await repository.savePlayer(player);
-          return interaction.update({embeds:[shinobiPlayerEmbed(player)],components:shinobiSheetControls(ownerId,player)});
+          return interaction.update({embeds:[shinobiPlayerEmbed(player, player.imageUrl || interaction.user.displayAvatarURL({ extension: "png", size: 512 }))],components:shinobiSheetControls(ownerId,player)});
         }
         if (interaction.isButton() && parts[1] === "create") return interaction.showModal(rpCharacterModal(ownerId));
         if (interaction.isButton() && parts[1] === "home") return interaction.update(rpHomePanel(ownerId, await repository.getRpCharacters(ownerId)));
