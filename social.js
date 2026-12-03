@@ -169,7 +169,10 @@ function mainPanel(ownerId, avatarUrl) {
     new ButtonBuilder().setCustomId("social:cat:eventos:" + ownerId).setLabel("Eventos").setEmoji("🏮").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("social:cat:shipp:" + ownerId).setLabel("Shipp").setEmoji("💘").setStyle(ButtonStyle.Secondary)
   );
-  return { embeds: [embed], components: [rowOne] };
+  const rowTwo = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("social:cat:personagem:" + ownerId).setLabel("Personagem").setEmoji("🥷").setStyle(ButtonStyle.Success)
+  );
+  return { embeds: [embed], components: [rowOne, rowTwo] };
 }
 
 const SHINOBI_GAMES = {
@@ -639,6 +642,10 @@ export async function setupSocialInteractions(client, repository) {
         return interaction.update(mainPanel(ownerId, avatar));
       }
 
+      if (interaction.isButton() && parts[1] === "cat" && parts[2] === "personagem") {
+        const characters = await repository.getRpCharacters(ownerId);
+        return interaction.update(rpHomePanel(ownerId, characters));
+      }
       if (interaction.isButton() && parts[1] === "cat") {
         return interaction.update(categoryPanel(parts[2], ownerId, avatar));
       }
