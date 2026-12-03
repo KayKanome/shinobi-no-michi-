@@ -1,56 +1,55 @@
 # Renkage — Shinobi no Michi
 
-Bot Discord independente da Momoka, dedicado a missões, treinamentos, personagens e campanhas de RPG.
+Renkage é o bot de RPG e mestre de sessões do Shinobi no Michi. A Momoka continua sendo a fonte oficial da ficha principal; o Renkage mantém a ficha de combate privada e o estado temporário das sessões.
 
-## Identidade e modos
+## Preparar personagem na Momoka
 
-- **Renkage** é o mestre carismático, estratégico e imparcial das aventuras.
-- Em canais com campanha ativa, mensagens são interpretadas como ações/falas dentro do RP.
-- Fora de campanhas, Renkage responde quando é mencionado, sem transformar conversa comum em ação de personagem.
-- Cada jogador tem uma ficha vinculada ao ID Discord no servidor.
-- `!renkage solo @amigo Nome` cria uma sala privada (thread) para uma aventura com o autor e o amigo mencionado.
-- Campanhas e históricos são separados por canal/thread.
+1. Abra `/personagem` e crie ou selecione seu personagem.
+2. Abra **Ficha Shinobi**.
+3. Sorteie o clã: três opções por rodada, com até dois rerolls; no terceiro sorteio, escolha uma opção.
+4. Sorteie uma única especialização principal.
+5. Sorteie o elemento.
+6. Distribua os seis pontos iniciais entre TAI, NIN, GEN, CON, VEL e PER. Cada atributo começa em 1 e pode chegar a 4 durante a criação.
 
-## Criação interativa de ficha
+O personagem pode usar outras especializações, mas recebe o bônus de especialização somente na área principal. A ficha principal fica na Momoka; PV, CHK, condições e demais estados de combate ficam privados no Renkage.
 
-- `!renkage criar` abre uma mensagem de entrada; o botão abre um painel privado.
-- O jogador informa o nome do personagem.
-- Clã e uma única especialização são sorteados aleatoriamente. O personagem pode usar outras áreas, mas recebe bônus apenas na especialização escolhida.
-- Os seis atributos são rolados de uma vez: **4d6, descartando o menor dado**.
-- O jogador distribui os seis resultados pelos seis atributos usando menus e botões.
-- O painel mostra os bônus de estilo e clã calculados antes da confirmação.
-- A ficha salva os resultados originais, atributos distribuídos e bônus de perícia em JSONB.
+## Atributos e recursos
 
-## Sistema inicial
+- **TAI:** Taijutsu, ataques físicos e armas.
+- **NIN:** Ninjutsu.
+- **GEN:** Genjutsu.
+- **CON:** controle de chakra, ferramentas, selos e marionetes.
+- **VEL:** velocidade, iniciativa, deslocamento e esquiva.
+- **PER:** percepção, armadilhas e resistência a genjutsu.
 
-- Testes: **1d20 + atributo + bônus de estilo/clã** contra uma dificuldade.
-- Especialização única: +3 nas perícias associadas. Outras áreas continuam utilizáveis, sem esse bônus.
-- Bônus de clã iniciais (podem ser rebalanceados após testes): Uchiha +1 Genjutsu / +2 Resistência Mental; Hyūga +2 Percepção / +1 Controle de Chakra; Inuzuka +2 Sobrevivência / +1 Percepção; Nara +2 Investigação / +1 Furtividade; Akimichi +2 Taijutsu / +1 Resistência Mental; Aburame +2 Furtividade / +1 Investigação.
-- Sem clã não recebe bônus de clã. Os bônus de clã somam-se ao bônus da especialização quando ambos se aplicam.
-- Este é um sistema original em desenvolvimento, não uma implementação oficial de Tormenta20.
+Testes usam `1d20 + atributo + bônus aplicáveis`. A especialização principal concede +3 às perícias associadas; bônus de clã são somados quando aplicáveis.
 
-## Comandos
+- **PV:** `30 + 5 × nível + 5 × TAI`
+- **CHK:** `20 + 5 × nível + 5 × CON`
+- **Jutsus:** E 1 CHK, D 3, C 5, B 7, A 9, S 11; maestria pode reduzir o custo, com mínimo de 1 CHK.
 
-- `!renkage ajuda`
-- `!renkage criar`
-- `!renkage solo @amigo Nome da aventura`
-- `!mestre campanha Nome` — inicia RP no canal atual.
-- `!mestre encerrar` — encerra o RP no canal atual.
-- `!mestre ficha`
-- `!mestre teste genjutsu 15`
+## Sessões e combate
 
-Clãs atuais: Sem clã, Uchiha, Hyūga, Inuzuka, Nara, Akimichi, Aburame.
+- `/sessao` inicia uma sessão no canal atual com 2 a 4 jogadores.
+- `/solo` cria uma thread privada para você e um amigo.
+- Todos os participantes precisam ter clã, especialização, elemento e pontos iniciais definidos.
+- A distância inicial entre participantes é 20 metros.
+- Cada turno oferece 3 ações; cada jogador tem uma reação defensiva por rodada.
+- O Renkage só interpreta mensagens de participantes em sessão ativa que comecem com `RP:`.
+- Fichas de combate são enviadas por DM e podem ser consultadas com `/ficha-combate`; o comando é privado.
 
-Estilos atuais: Ninjutsu, Genjutsu, Taijutsu, Médico, Marionetista, Especialista em Armamentos.
+## Kit de teste
 
-## Variáveis de ambiente
+Personagens recebem jutsus básicos de treino, espada, katana, bastão, kunai, shuriken, bomba de fumaça, fios e selo explosivo fictício. O kit é para testes do RPG e não representa instruções de uso real.
 
-- `MESTRE_DISCORD_TOKEN`: token do novo aplicativo/bot Renkage (não reutilizar o token da Momoka).
-- `OPENROUTER_API_KEY`: chave OpenRouter.
-- `DATABASE_URL`: conexão Neon/Postgres; usa tabelas próprias com prefixo `mestre_`.
-- `MESTRE_AI_MODEL`: opcional; padrão `openai/gpt-4o-mini`.
-- `PORT`: opcional; padrão 3001.
+## Comandos principais
 
-## Estado
+- `/ajuda` — instruções.
+- `/ficha` — resumo privado da ficha.
+- `/ficha-combate` — ficha de combate privada.
+- `/teste` — teste de perícia.
+- `/sessao` — iniciar sessão em grupo.
+- `/solo` — criar aventura privada.
+- `/encerrar` — encerrar a sessão no canal atual.
 
-Implementação inicial em desenvolvimento. Os bônus-base dos clãs estão definidos como valores provisórios; ainda requerem testes de balanceamento. Também faltam testes no Discord, bônus extras opcionais, regras de progressão/combate/recursos e configuração de um serviço de teste independente antes de ser considerada pronta para jogadores.
+Variáveis de ambiente: `MESTRE_DISCORD_TOKEN`, `DATABASE_URL`, `OPENROUTER_API_KEY`, opcionalmente `MESTRE_AI_MODEL` e `PORT`.
