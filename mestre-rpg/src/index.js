@@ -334,7 +334,7 @@ client.on("messageCreate", async message => {
     const lower=normalize(actionText),targetId=findTarget(message,session);
     const target=targetId?await syncCombatSheet(pool,message.guildId,targetId):null;
     const d20=()=>Math.floor(Math.random()*20)+1;
-    const isGuard=/\b(bloqueio|bloquear|me defendo|preparo defesa|esquiva|esquivar|marionete na frente|protejo com marionete|sacrifico a marionete|sacrifico minha marionete)\b/.test(lower);
+    const isGuard=/\b(bloqueio|bloquear|me defendo|preparo defesa|esquiva|esquivar|kawarimi|marionete na frente|protejo com marionete|sacrifico a marionete|sacrifico minha marionete)\b/.test(lower);
     const passTurn=/\b(fim do meu turno|encerro meu turno|passo meu turno|termino meu turno)\b/.test(lower);
     const currentTurn=state.turnOrder[state.turnIndex]||ids[0];
     if(currentTurn!==message.author.id&&!isGuard)return message.reply("Ainda não é seu turno. Agora é a vez de <@"+currentTurn+">. Você pode usar RP: para uma reação defensiva.");
@@ -344,12 +344,26 @@ client.on("messageCreate", async message => {
       outcome="Você encerrou seu turno. Aguardando os outros participantes.";
     } else if(isGuard) {
       if(!state.reactions[message.author.id]) return message.reply("Sua reação defensiva já foi usada nesta rodada.");
+      const defensiveJutsu=(c.known_jutsus||[]).find(x=>typeof x!=="string"&&x.type==="defense"&&lower.includes(normalize(x.name||"")));
+      if(defensiveJutsu) {
+        const seals=checkSealSequence(actionText,defensiveJutsu);
+        if(!seals.ok&&seals.missing)return message.reply("Informe os selos de "+defensiveJutsu.name+": "+(defensiveJutsu.seals||[]).join(", ")+".");
+        const cost=Math.max(1,(JUTSU_RANK_COST[String(defensiveJutsu.rank||"E").toUpperCase()]||Number(defensiveJutsu.cost||1))-masteryCostReduction(c,defensiveJutsu));
+        if(c.current_chk<cost)return message.reply("CHK insuficiente para "+defensiveJutsu.name+".");
+        c.current_chk-=seals.ok?cost:Math.max(1,Math.ceil(cost/2));
+        state.guards[message.author.id]="dodge";
+        outcome=seals.ok?defensiveJutsu.name+" preparado como reação. Custo: "+cost+" CHK.":"Selos incorretos: "+defensiveJutsu.name+" falhou e consumiu CHK parcial.";
+        masteryCategory="ninjutsu";
+      } else {
+        const activePuppet=(c.puppets||[]).find(p=>p.id===c.active_puppet_id&&Number(p.integrity)>0);
+        if(/marionete/.test(lower)&&!activePuppet)return message.reply("Você não tem uma marionete ativa em condições de proteger seu personagem.");
+        if(/chakra/.test(lower)&&c.current_chk<1)return message.reply("Você não tem CHK suficiente para bloquear com chakra.");
+        if(/chakra/.test(lower))c.current_chk-=1;
+        state.guards[message.author.id]=/marionete/.test(lower)?"puppet":/chakra/.test(lower)?"chakra":/bloqueio|bloquear/.test(lower)?"physical":"dodge";
+        outcome="Reação preparada: "+(state.guards[message.author.id]==="puppet"?"marionete na defesa":state.guards[message.author.id]==="chakra"?"bloqueio de chakra":state.guards[message.author.id]==="physical"?"bloqueio físico":"esquiva")+".";
+      }
       state.reactions[message.author.id]=false;
-      const activePuppet=(c.puppets||[]).find(p=>p.id===c.active_puppet_id&&Number(p.integrity)>0);
-      if(/marionete/.test(lower)&&!activePuppet)return message.reply("Você não tem uma marionete ativa em condições de proteger seu personagem.");
-      state.guards[message.author.id]=/marionete/.test(lower)?"puppet":/chakra/.test(lower)?"chakra":/bloqueio|bloquear/.test(lower)?"physical":"dodge";
       usedReaction=true;
-      outcome="Reação preparada: "+(state.guards[message.author.id]==="puppet"?"marionete na defesa":state.guards[message.author.id]==="chakra"?"bloqueio de chakra":state.guards[message.author.id]==="physical"?"bloqueio físico":"esquiva")+".";
     } else {
       const j=(c.known_jutsus||[]).find(x=>lower.includes(normalize(typeof x==="string"?x:(x.name||x.id||""))));
       const tool=c.inventory?.tools?.find(x=>lower.includes(normalize(x.name))&&Number(x.quantity)>0);
