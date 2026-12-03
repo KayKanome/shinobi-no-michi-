@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handleCommand, addExperience, createPlayer } from "./index.js";
+import { handleCommand, addExperience, createPlayer, normalizeShinobiAttributes } from "./index.js";
 import { SOCIAL_ACTIONS, formatSocialAction, isSocialPanelOwner, calculateShipResult } from "./social.js";
 
 function memoryStore() {
@@ -79,4 +79,20 @@ test("painel social só pode ser controlado pelo dono", () => {
   assert.equal(isSocialPanelOwner("social:cat:interacoes:123", "123"), true);
   assert.equal(isSocialPanelOwner("social:target:hug:123", "456"), false);
   assert.equal(isSocialPanelOwner("social:back:123", "123"), true);
+});
+
+
+test("ficha nova usa os seis atributos oficiais", () => {
+  const player = createPlayer("novo", "Shinobi", 1000);
+  assert.deepEqual(player.attributes, { tai: 1, nin: 1, gen: 1, con: 1, vel: 1, per: 1 });
+  assert.equal(player.attributePoints, 6);
+});
+
+test("migração preserva atributos antigos e converte os equivalentes", () => {
+  const player = { attributes: { forca: 4, agilidade: 3, vitalidade: 2, inteligencia: 5, percepcao: 4, controleChakra: 3 }, attributePoints: 1 };
+  normalizeShinobiAttributes(player);
+  assert.deepEqual(player.attributes, { tai: 4, nin: 1, gen: 1, con: 2, vel: 3, per: 4 });
+  assert.deepEqual(player.legacyAttributes, { forca: 4, agilidade: 3, vitalidade: 2, inteligencia: 5, percepcao: 4, controleChakra: 3 });
+  assert.equal(player.attributePoints, 1);
+  assert.equal(player.attributeSchemaVersion, 2);
 });
