@@ -317,12 +317,29 @@ function rpHomePanel(ownerId, characters) {
 
 const SHINOBI_CLANS = ["Kazekage","Kaguya","Inuzuka","Nara","Hyūga","Uzumaki","Uchiha","Senju","Ōtsutsuki","Hatake","Akimichi","Yamanaka","Yuki","Aburame","Hoshikage"];
 const CHAKRA_ELEMENTS = ["Fogo","Água","Vento","Relâmpago","Terra"];
+const CLAN_INFO = {
+  "Kazekage":["🏜️","Tradição da areia, estratégia e resistência."],
+  "Kaguya":["🦴","Combate corporal e técnicas ósseas."],
+  "Inuzuka":["🐺","Rastreamento, instinto e parceria com animais."],
+  "Nara":["🌑","Estratégia, sombras e planejamento."],
+  "Hyūga":["👁️","Percepção aguçada e precisão."],
+  "Uzumaki":["🌀","Vitalidade, reservas de chakra e selos."],
+  "Uchiha":["🔥","Talento para técnicas oculares e genjutsu."],
+  "Senju":["🌳","Versatilidade e grande resistência."],
+  "Ōtsutsuki":["✨","Origem misteriosa e chakra incomum."],
+  "Hatake":["⚡","Disciplina, técnica e versatilidade."],
+  "Akimichi":["🍃","Força física e resistência."],
+  "Yamanaka":["🧠","Técnicas mentais e comunicação."],
+  "Yuki":["❄️","Afinidade com gelo e controle elemental."],
+  "Aburame":["🪲","Insetos, rastreamento e paciência."],
+  "Hoshikage":["⭐","Tradição estelar e técnicas incomuns."]
+};
 
 function clanRollPanel(player, ownerId) {
   const draft=player.clanDraft;
   const embed=new EmbedBuilder().setColor(0xB85C38).setTitle("🎲 Sorteio de Clã")
     .setDescription("Escolha um dos três clãs sorteados. Você pode rerrolar até duas vezes; cada novo sorteio evita os clãs que já apareceram.")
-    .addFields({name:"Sorteio "+(draft.rerolls+1)+"/3",value:draft.options.map((name,i)=>(i+1)+". **"+name+"**").join("\\n")});
+    .addFields({name:"Sorteio "+(draft.rerolls+1)+"/3",value:draft.options.map((name,i)=>{const info=CLAN_INFO[name]||["🥷","Tradição shinobi própria."];return (i+1)+". "+info[0]+" **"+name+"** — "+info[1];}).join("\\n")});
   const row=new ActionRowBuilder().addComponents(draft.options.map((name,i)=>new ButtonBuilder().setCustomId("rp:clanchoose:"+i+":"+ownerId).setLabel(name).setStyle(ButtonStyle.Primary)));
   const reroll=new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("rp:clanreroll:"+ownerId).setLabel(draft.rerolls<2?"Rerrolar ("+(2-draft.rerolls)+" restantes)":"Último sorteio — escolha um clã").setEmoji("🎲").setStyle(ButtonStyle.Secondary).setDisabled(draft.rerolls>=2),
@@ -602,6 +619,7 @@ export async function setupSocialInteractions(client, repository) {
           const player=await repository.getPlayer("discord:"+ownerId);
           if(!player) return interaction.reply({content:"Crie primeiro seu personagem na central de Personagem.",ephemeral:true});
           if(player.clan && player.clan!=="Sem clã") return interaction.reply({content:"Seu clã já foi escolhido: **"+player.clan+"**. O sorteio não pode ser repetido depois da escolha.",ephemeral:true});
+          if(player.clanDraft) return interaction.update(clanRollPanel(player,ownerId));
           const options=drawClanOptions([]);
           player.clanDraft={options,history:options,rerolls:0};
           await repository.savePlayer(player);
