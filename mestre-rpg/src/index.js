@@ -208,6 +208,12 @@ async function handleCommand(message, args) {
   return message.reply("Comando não reconhecido. Use !mestre ajuda.");
 }
 
+const JUTSU_RANK_COST = {E:1,D:3,C:5,B:7,A:9,S:11};
+function masteryCostReduction(character,technique) {
+  const type=technique.type==="genjutsu"?"genjutsu":"ninjutsu";
+  const points=Number(character.masteries?.[type]||0);
+  return points>=50?4:points>=30?3:points>=15?2:points>=5?1:0;
+}
 function getDistance(state,a,b) {
   return Number(state.distances?.[pairKey(a,b)] ?? 20);
 }
@@ -331,7 +337,8 @@ client.on("messageCreate", async message => {
         outcome="Armadilha simples preparada com fios. Um oponente pode tentar percebê-la com PER.";
       } else if(j) {
         const technique=typeof j==="string"?{name:j,cost:1,baseDamage:0,actions:1,range:10,seals:[]}:j;
-        const cost=Math.max(1,Number(technique.cost??1)),actionsNeeded=Math.max(1,Number(technique.actions||1));
+        const rankCost=JUTSU_RANK_COST[String(technique.rank||"").toUpperCase()]??Number(technique.cost??1);
+        const cost=Math.max(1,rankCost-masteryCostReduction(c,technique)),actionsNeeded=Math.max(1,Number(technique.actions||1));
         if(c.current_chk<cost)return message.reply("CHK insuficiente para "+technique.name+".");
         if(target&&Number(technique.range||0)>0&&getDistance(state,message.author.id,targetId)>Number(technique.range))return message.reply("O alvo está fora do alcance de "+technique.name+". Distância: "+getDistance(state,message.author.id,targetId)+" m.");
         const seals=checkSealSequence(actionText,technique);
