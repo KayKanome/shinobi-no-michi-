@@ -278,7 +278,7 @@ export async function handleRpgCommand({ from, text, repository }) {
         const mainAttribute=player.style==="genjutsu"?"gen":player.style==="taijutsu"?"tai":"nin";
         const supportAttribute=player.style==="genjutsu"?"per":player.style==="taijutsu"?"vel":"con";
         const bonus=Number(player.attributes?.[mainAttribute]??1)+Number(player.attributes?.[supportAttribute]??1);
-        const hit=roll()+bonus>=roll()+Number(other.attributes?.agilidade??1)+Number(other.attributes?.percepcao??1);
+        const hit=roll()+bonus>=roll()+Number(other.attributes?.vel??1)+Number(other.attributes?.per??1);
         if (hit) {
           let damage=technique[2]+Math.floor(bonus/2)+Math.floor(Math.random()*6);
           if (foe.guarding) damage=Math.ceil(damage/2);
