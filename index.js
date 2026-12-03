@@ -56,7 +56,7 @@ export function createPlayer(id, name, now = new Date()) {
     maxChakra: 100,
     style: null,
     attributes: { forca: 1, agilidade: 1, vitalidade: 1, inteligencia: 1, percepcao: 1, controleChakra: 1 },
-    attributePoints: 4,
+    attributePoints: 6,
     element: null,
     knownJutsus: [],
     masteries: { ninjutsu: 0, genjutsu: 0, armas: 0, ferramentas: 0, armadilhas: 0, marionetes: 0 },
