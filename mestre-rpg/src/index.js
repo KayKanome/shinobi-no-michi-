@@ -2,7 +2,7 @@ import http from "node:http";
 import { Client, GatewayIntentBits, Partials, ChannelType } from "discord.js";
 import pg from "pg";
 import { ATTRIBUTE_LABELS, STYLES, CLANS, SKILLS, normalize, resolveCheck, getSkillBonus, getClanBonus, formatCheck } from "./engine.js";
-import { ensureCombatSchema, createSession, combatEmbed, privateCombatEmbed, syncCombatSheet, saveCombatSheet } from "./combat.js";
+import { ensureCombatSchema, createSession, combatEmbed, privateCombatEmbed, syncCombatSheet, saveCombatSheet, distanceCategory, pairKey } from "./combat.js";
 
 const { Pool } = pg;
 const token = process.env.MESTRE_DISCORD_TOKEN;
@@ -28,11 +28,9 @@ await pool.query("ALTER TABLE mestre_campaigns ADD COLUMN IF NOT EXISTS player_i
 await ensureCombatSchema(pool);
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent], partials: [Partials.Channel] });
-const SYSTEM_PROMPT = "Você é Renkage, o mestre carismático, inteligente, brincalhão e estratégico do Shinobi no Michi. Conduz missões, treinamentos e aventuras como narrador imparcial. Fora do RP, conversa de forma natural e acolhedora, sem transformar papo comum em ações de personagem.\n" +
-  "Fale em português brasileiro, com cenas envolventes e objetivas. Nunca decida pensamentos, falas, escolhas ou ações pelo personagem de um jogador. Narre mundo, NPCs e consequências, deixando espaço para os jogadores agirem.\n" +
-  "Mantenha continuidade. Não invente rolagens nem altere fichas, HP, Chakra, XP ou inventário. Use apenas atributos: forca, agilidade, vitalidade, inteligencia, percepcao, controleChakra.\n" +
-  "O sistema usa 1d20 + atributo + bônus de estilo/clã contra dificuldade.\n" +
-  "Responda somente em JSON válido: narration (string), needs_roll (boolean), skill (chave de perícia ou null), difficulty (inteiro 5 a 30 ou null), reason (string curta). Perícias: " + Object.keys(SKILLS).join(", ") + ". Não peça teste para ações triviais.";
+const SYSTEM_PROMPT = "Você é Renkage, mestre narrativo do Shinobi no Michi. Só recebe ações de RP durante sessões ativas. Narre o mundo, NPCs e consequências em português brasileiro, de forma envolvente e objetiva. Nunca controle o personagem do jogador, nunca invente rolagens, dano, custos, itens, alterações de PV/CHK ou resultados mecânicos. Os resultados mecânicos enviados no contexto são definitivos.\n" +
+  "Use apenas os atributos TAI, NIN, GEN, CON, VEL e PER. A especialização principal concede bônus apenas à sua área; outras áreas continuam possíveis, mas sem esse bônus.\n" +
+  "Responda somente JSON válido com a propriedade narration (string curta, 1 a 3 frases). Não inclua outras propriedades.";
 
 
 const slashCommands = [
@@ -101,6 +99,7 @@ async function handleSlashCommand(interaction) {
     try {
       const chars=await createSession(pool,{channelId:interaction.channelId,guildId:interaction.guildId,title,scenario,ownerId:interaction.user.id,playerIds:ids});
       await pool.query("UPDATE mestre_campaigns SET active=FALSE,updated_at=NOW() WHERE channel_id=$1",[interaction.channelId]);
+      await pool.query("UPDATE mestre_sessions SET active=FALSE,updated_at=NOW() WHERE channel_id=$1",[interaction.channelId]);
       const dmResults=await Promise.allSettled(chars.map(async character=>{
         const user=await client.users.fetch(character.user_id);
         await user.send({content:"🔒 Sua ficha de combate privada para **"+title+"** está pronta. Use /ficha-combate para consultá-la novamente.",embeds:[privateCombatEmbed(character)]});
@@ -115,11 +114,20 @@ async function handleSlashCommand(interaction) {
     if (friend.bot || friend.id === interaction.user.id) return interaction.reply({ content: "Escolha outro jogador (não pode ser bot nem você mesmo).", ephemeral: true });
     if (!interaction.channel?.threads) return interaction.reply({ content: "Este canal não permite salas privadas.", ephemeral: true });
     await interaction.deferReply({ ephemeral: true });
-    const thread = await interaction.channel.threads.create({ name: title.slice(0, 90), type: ChannelType.PrivateThread, invitable: false, autoArchiveDuration: 1440, reason: "Campanha privada de Renkage" });
-    await thread.members.add(interaction.user.id);
-    await thread.members.add(friend.id);
-    await pool.query("INSERT INTO mestre_campaigns (channel_id,guild_id,title,history,active,mode,owner_id,player_ids) VALUES ($1,$2,$3,'[]'::jsonb,TRUE,'private',$4,$5::jsonb) ON CONFLICT (channel_id) DO UPDATE SET title=EXCLUDED.title,history='[]'::jsonb,active=TRUE,mode='private',owner_id=EXCLUDED.owner_id,player_ids=EXCLUDED.player_ids,updated_at=NOW()", [thread.id, interaction.guildId, title, interaction.user.id, JSON.stringify([interaction.user.id, friend.id])]);
-    return interaction.editReply("🔒 Sala privada criada: " + thread.toString() + ". Renkage conduzirá a aventura apenas para vocês.");
+    let thread;
+    try {
+      thread = await interaction.channel.threads.create({ name: title.slice(0, 90), type: ChannelType.PrivateThread, invitable: false, autoArchiveDuration: 1440, reason: "Campanha privada de Renkage" });
+      await thread.members.add(interaction.user.id);
+      await thread.members.add(friend.id);
+      const chars=await createSession(pool,{channelId:thread.id,guildId:interaction.guildId,title,scenario:"Aventura privada. O mestre apresenta a cena inicial.",ownerId:interaction.user.id,playerIds:[interaction.user.id,friend.id]});
+      await pool.query("INSERT INTO mestre_campaigns (channel_id,guild_id,title,history,active,mode,owner_id,player_ids) VALUES ($1,$2,$3,'[]'::jsonb,TRUE,'private',$4,$5::jsonb) ON CONFLICT(channel_id) DO UPDATE SET active=TRUE,updated_at=NOW()",[thread.id,interaction.guildId,title,interaction.user.id,JSON.stringify([interaction.user.id,friend.id])]);
+      await thread.send({content:"Sessão privada iniciada. Os dois jogadores devem começar suas ações com RP:. Distância inicial: 20 metros."});
+      for(const character of chars) try { await (await client.users.fetch(character.user_id)).send({content:"Sua ficha de combate privada para "+title+" está pronta.",embeds:[privateCombatEmbed(character)]}); } catch {}
+      return interaction.editReply("Sala privada criada: " + thread.toString() + ". Renkage já está ativo nela.");
+    } catch(error) {
+      if(thread) await thread.delete("Não foi possível iniciar a sessão privada").catch(()=>{});
+      return interaction.editReply(error.message||"Não consegui criar a sessão privada.");
+    }
   }
 }
 
@@ -161,8 +169,8 @@ async function handleCommand(message, args) {
     const thread = await message.channel.threads.create({name:title.slice(0,90),type:ChannelType.PrivateThread,invitable:false,autoArchiveDuration:1440,reason:"Campanha privada de Renkage"});
     await thread.members.add(message.author.id);
     await thread.members.add(friend.id);
-    await pool.query("INSERT INTO mestre_campaigns (channel_id,guild_id,title,history,active,mode,owner_id,player_ids) VALUES ($1,$2,$3,'[]'::jsonb,TRUE,'private',$4,$5::jsonb) ON CONFLICT (channel_id) DO UPDATE SET title=EXCLUDED.title,history='[]'::jsonb,active=TRUE,mode='private',owner_id=EXCLUDED.owner_id,player_ids=EXCLUDED.player_ids,updated_at=NOW()",[thread.id,message.guildId,title,message.author.id,JSON.stringify([message.author.id,friend.id])]);
-    return message.reply("🔒 Sala privada criada: "+thread.toString()+". Renkage conduzirá a aventura apenas para vocês.");
+    await createSession(pool,{channelId:thread.id,guildId:message.guildId,title,scenario:"Aventura privada. O mestre apresenta a cena inicial.",ownerId:message.author.id,playerIds:[message.author.id,friend.id]});
+    return message.reply("Sala privada criada: "+thread.toString()+". Renkage já está ativo nela.");
   }
   if (sub === "campanha") {
     const title = args.slice(1).join(" ").trim();
@@ -221,11 +229,11 @@ client.on("messageCreate", async message => {
   if (message.author.bot || !message.guildId) return;
   const content=message.content.trim();
   if (normalize(content).startsWith("!mestre") || normalize(content).startsWith("!renkage")) {
-    try { await handleCommand(message, content.split(/\\s+/).slice(1)); }
+    try { await handleCommand(message, content.split(/\s+/).slice(1)); }
     catch (error) { console.error("Erro no comando:",error); await message.reply("Ocorreu um erro ao executar o comando."); }
     return;
   }
-  if (!/^RP\\s*:/i.test(content)) return;
+  if (!/^RP\s*:/i.test(content)) return;
   const found=await pool.query("SELECT * FROM mestre_sessions WHERE channel_id=$1 AND active=TRUE",[message.channelId]).catch(()=>({rows:[]}));
   const session=found.rows[0];
   if(!session || !(session.player_ids||[]).includes(message.author.id)) return;
