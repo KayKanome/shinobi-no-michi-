@@ -68,6 +68,12 @@ export function normalizeShinobiAttributes(player) {
   return player;
 }
 
+export const CLAN_KEY_ATTRIBUTE = {
+  "Kazekage":"nin","Kaguya":"tai","Inuzuka":"vel","Nara":"gen","Hyūga":"per",
+  "Uzumaki":"con","Uchiha":"gen","Senju":"con","Ōtsutsuki":"nin","Hatake":"vel",
+  "Akimichi":"tai","Yamanaka":"gen","Yuki":"nin","Aburame":"con","Hoshikage":"nin"
+};
+
 export function createPlayer(id, name, now = new Date()) {
   return {
     id,
@@ -84,8 +90,14 @@ export function createPlayer(id, name, now = new Date()) {
     attributes: { tai: 1, nin: 1, gen: 1, con: 1, vel: 1, per: 1 },
     attributeSchemaVersion: 2,
     attributePoints: 6,
+    initialAttributePointsRemaining: 6,
     element: null,
-    knownJutsus: [],
+    knownJutsus: [
+      {id:"bunshin",name:"Bunshin no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:10,actions:1,seals:["Bode","Carneiro"],effect:"Imagem ilusória simples."},
+      {id:"henge",name:"Henge no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:0,actions:1,seals:["Cão","Javali","Carneiro"],effect:"Transformação de aparência."},
+      {id:"kawarimi",name:"Kawarimi no Jutsu",rank:"E",element:"Neutro",cost:1,baseDamage:0,range:0,actions:1,seals:["Boi","Cão","Cobra"],effect:"Técnica defensiva."},
+      {id:"elemental",name:"Projétil Elemental de Treino",rank:"D",element:"Variável",cost:3,baseDamage:4,range:20,actions:1,seals:["Cobra","Carneiro","Macaco"],effect:"Ataque elemental básico."}
+    ],
     masteries: { ninjutsu: 0, genjutsu: 0, armas: 0, ferramentas: 0, armadilhas: 0, marionetes: 0 },
     inventory: null,
     puppet: null,
@@ -106,6 +118,8 @@ export function addExperience(player, amount) {
     player.xp -= player.level * 100;
     player.level += 1;
     player.attributePoints += 1;
+    const clanKey = CLAN_KEY_ATTRIBUTE[player.clan];
+    if (clanKey && Number(player.attributes?.[clanKey] ?? 1) < 10) player.attributes[clanKey] = Number(player.attributes[clanKey] ?? 1) + 1;
     levelsGained += 1;
   }
   player.rank = rankForLevel(player.level);
