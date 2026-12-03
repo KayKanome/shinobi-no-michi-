@@ -18,7 +18,7 @@ const ATTRIBUTES = {
 const normalize = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const ensureRpg = player => {
   player.attributes ??= { forca: 1, agilidade: 1, vitalidade: 1, inteligencia: 1, percepcao: 1, controleChakra: 1 };
-  player.attributePoints = Number(player.attributePoints ?? 4);
+  player.attributePoints = Number(player.attributePoints ?? 6);
   player.style ??= null;
   player.clan ??= "Sem clã";
   player.puppet ??= null;
