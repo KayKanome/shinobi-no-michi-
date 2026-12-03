@@ -52,6 +52,7 @@ test("missão concede recompensa uma vez por intervalo", async () => {
   assert.equal(player.missionsCompleted, 1);
   assert.equal(player.xp, 40);
   assert.equal(player.ryos, 130);
+  assert.equal(player.masteries.ferramentas, 1);
 });
 
 test("ações sociais têm rótulos e mensagens próprias", () => {
