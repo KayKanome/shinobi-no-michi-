@@ -44,8 +44,8 @@ export async function handleRpgCommand({ from, text, repository, now = Date.now(
 
   if (command === "rpg") return [
     "*SHINOBI NO MICHI — SISTEMA RPG (TESTE)*",
-    "• !estilo — ver estilos ou escolher um",
-    "• !clan — ver clãs ou escolher um",
+    "• !estilo — consultar especializações e sua escolha sorteada",
+    "• !clan — consultar clãs e seu resultado sorteado",
     "• !atributos — consultar seus atributos e pontos",
     "• !distribuir atributo quantidade — gastar pontos",
     "• !marionete nome — criar sua marionete (estilo Marionetista)",
@@ -55,15 +55,15 @@ export async function handleRpgCommand({ from, text, repository, now = Date.now(
     "• !jutsu — consultar e aprender jutsus de teste",
     "• !maestria — consultar ou treinar especializações",
     "",
-    "No teste, as escolhas são livres. No lançamento, clãs e especializações poderão ser obtidos por rolagem com raridades e limites."
+    "Clã e especialização são sorteados pela Ficha Shinobi da Momoka; atributos iniciais têm seis pontos para distribuir, com máximo 4 por atributo."
   ].join("\n");
 
   if (command === "estilo") {
-    return ["*ESPECIALIZAÇÃO PRINCIPAL*",...Object.values(STYLES).map(label=>"• "+label),"","A especialização é sorteada uma única vez no botão Sortear especialização da Ficha Shinobi na Momoka.","Você pode usar outras áreas, mas recebe o bônus de +3 somente na especialização principal."].join("\\n");
+    return ["*ESPECIALIZAÇÃO PRINCIPAL*",...Object.values(STYLES).map(label=>"• "+label),"","A especialização é sorteada uma única vez no botão Sortear especialização da Ficha Shinobi na Momoka.","Você pode usar outras áreas, mas recebe o bônus de +3 somente na especialização principal."].join("\n");
   }
 
   if (command === "clan" || command === "cla") {
-    return ["*CLÃS DISPONÍVEIS*",...CLANS.map(name=>"• "+name),"","Seu clã atual: **"+player.clan+"**","Para sortear três opções e fazer até dois rerolls, use o botão Sortear clã na Ficha Shinobi da Momoka."].join("\\n");
+    return ["*CLÃS DISPONÍVEIS*",...CLANS.map(name=>"• "+name),"","Seu clã atual: **"+player.clan+"**","Para sortear três opções e fazer até dois rerolls, use o botão Sortear clã na Ficha Shinobi da Momoka."].join("\n");
   }
 
   if (command === "atributos") {
@@ -114,7 +114,7 @@ export async function handleRpgCommand({ from, text, repository, now = Date.now(
       await repository.savePlayer(player);
       return "📜 Jutsu aprendido: **"+selected.name+"**. A ficha de combate será sincronizada na próxima atualização.";
     }
-    return ["*JUTSUS CONHECIDOS*",...(player.knownJutsus||[]).map(j=>"• "+(j.name||j)), "", "Aprender um jutsu de teste: !jutsu aprender bunshin"].join("\\n");
+    return ["*JUTSUS CONHECIDOS*",...(player.knownJutsus||[]).map(j=>"• "+(j.name||j)), "", "Aprender um jutsu de teste: !jutsu aprender bunshin"].join("\n");
   }
 
   if (command === "maestria") {
@@ -133,7 +133,7 @@ export async function handleRpgCommand({ from, text, repository, now = Date.now(
       const stage=thresholds.filter(([,required])=>points>=required).at(-1)[0];
       return "📈 Maestria em **"+labels[key]+"**: "+points+"/50 — **"+stage+"**. A ficha de combate será sincronizada automaticamente na próxima consulta/ação.";
     }
-    return ["*MAESTRIAS*",...Object.entries(labels).map(([k,label])=>{const points=Number(player.masteries[k]||0);const stage=thresholds.filter(([,required])=>points>=required).at(-1)[0];return "• "+label+": "+stage+" ("+points+"/50)";}),"", "Treino de teste: !maestria treinar ninjutsu"].join("\\n");
+    return ["*MAESTRIAS*",...Object.entries(labels).map(([k,label])=>{const points=Number(player.masteries[k]||0);const stage=thresholds.filter(([,required])=>points>=required).at(-1)[0];return "• "+label+": "+stage+" ("+points+"/50)";}),"", "Treino de teste: !maestria treinar ninjutsu"].join("\n");
   }
 
   if (command === "marionete") {
