@@ -174,7 +174,7 @@ async function handleCommand(message, args) {
       return message.reply("Já existe uma campanha ativa neste canal. Apenas quem a iniciou ou a administração pode substituí-la.");
     }
     await pool.query("INSERT INTO mestre_campaigns (channel_id,guild_id,title,history,active,mode,owner_id,player_ids) VALUES ($1,$2,$3,'[]'::jsonb,TRUE,'server',$4,$5::jsonb) ON CONFLICT (channel_id) DO UPDATE SET guild_id=EXCLUDED.guild_id,title=EXCLUDED.title,history='[]'::jsonb,active=TRUE,mode='server',owner_id=EXCLUDED.owner_id,player_ids=EXCLUDED.player_ids,updated_at=NOW()", [message.channelId, message.guildId, title, message.author.id, JSON.stringify([])]);
-    return message.reply("📜 **Campanha iniciada: " + title + "**\\nDescrevam suas ações neste canal. Eu conduzirei a aventura.");
+    return message.reply("📜 **Campanha iniciada: " + title + "**\nDescrevam suas ações neste canal. Eu conduzirei a aventura.");
   }
   if (sub === "encerrar") {
     const current = await getCampaign(message.channelId);
@@ -227,16 +227,16 @@ client.on("messageCreate", async message => {
   if (message.author.bot || !message.guildId) return;
   const content=message.content.trim();
   if (normalize(content).startsWith("!mestre") || normalize(content).startsWith("!renkage")) {
-    try { await handleCommand(message, content.split(/\\s+/).slice(1)); }
+    try { await handleCommand(message, content.split(/\s+/).slice(1)); }
     catch (error) { console.error("Erro no comando:", error); await message.reply("Ocorreu um erro ao executar o comando. Confira os logs."); }
     return;
   }
   // O mestre nunca interpreta conversa comum: somente RP: inicia uma ação.
-  if (!/^RP\\s*:/i.test(content)) return;
+  if (!/^RP\s*:/i.test(content)) return;
   const found=await pool.query("SELECT * FROM mestre_sessions WHERE channel_id=$1 AND active=TRUE",[message.channelId]).catch(()=>({rows:[]}));
   const session=found.rows[0];
   if(!session || !(session.player_ids||[]).includes(message.author.id)) return;
-  const actionText=content.replace(/^RP\\s*:/i,"").trim();
+  const actionText=content.replace(/^RP\s*:/i,"").trim();
   if(!actionText) return message.reply("Depois de RP:, descreva a ação do seu personagem.");
   try {
     const character=await getCharacter(message.guildId,message.author.id);
@@ -253,7 +253,7 @@ client.on("messageCreate", async message => {
     history.push({role:"user",content:prompt+" Contexto: "+context});
     await message.channel.sendTyping();
     const result=await callGM(history,context);
-    await message.reply({content:"**"+character.name+"**\\n"+String(result.narration||"A ação foi registrada.").slice(0,1600),allowedMentions:{repliedUser:false}});
+    await message.reply({content:"**"+character.name+"**\n"+String(result.narration||"A ação foi registrada.").slice(0,1600),allowedMentions:{repliedUser:false}});
     const refreshed=await syncCombatSheet(pool,message.guildId,message.author.id);
     if(refreshed){
       try { const user=await client.users.fetch(message.author.id); await user.send({embeds:[privateCombatEmbed(refreshed)]}); }
