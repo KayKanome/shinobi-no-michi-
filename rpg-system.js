@@ -8,16 +8,16 @@ const STYLES = {
 };
 const CLANS = ["Sem clã", "Uchiha", "Hyūga", "Inuzuka", "Nara", "Akimichi", "Aburame"];
 const ATTRIBUTES = {
-  forca: "Força",
-  agilidade: "Agilidade",
-  vitalidade: "Vitalidade",
-  inteligencia: "Inteligência",
-  percepcao: "Percepção",
-  controlechakra: "Controle de Chakra"
+  tai: "TAI — Taijutsu",
+  nin: "NIN — Ninjutsu",
+  gen: "GEN — Genjutsu",
+  con: "CON — Constituição",
+  vel: "VEL — Velocidade",
+  per: "PER — Percepção"
 };
 const normalize = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const ensureRpg = player => {
-  player.attributes ??= { forca: 1, agilidade: 1, vitalidade: 1, inteligencia: 1, percepcao: 1, controleChakra: 1 };
+  player.attributes ??= { tai: 1, nin: 1, gen: 1, con: 1, vel: 1, per: 1 };
   player.attributePoints = Number(player.attributePoints ?? 6);
   player.style ??= null;
   player.clan ??= "Sem clã";
@@ -86,7 +86,7 @@ export async function handleRpgCommand({ from, text, repository }) {
   }
 
   if (command === "atributos") {
-    return ["*SEUS ATRIBUTOS*", ...Object.entries(ATTRIBUTES).map(([key, label]) => `${label}: **${player.attributes[key] ?? player.attributes[key === "controlechakra" ? "controleChakra" : key] ?? 1}**`), "", `Pontos disponíveis: **${player.attributePoints}**`, "Cada nível conquistado concede +1 ponto. Use !distribuir atributo quantidade."].join("\n");
+    return ["*SEUS ATRIBUTOS*", ...Object.entries(ATTRIBUTES).map(([key, label]) => `${label}: **${player.attributes[key] ?? 1}**`), "", `Pontos disponíveis: **${player.attributePoints}**`, "Cada nível conquistado concede +1 ponto. Use !distribuir atributo quantidade."].join("\n");
   }
 
   if (command === "distribuir") {
@@ -95,7 +95,7 @@ export async function handleRpgCommand({ from, text, repository }) {
     const amount = Number(args[1]);
     if (!key) return "Atributo inválido. Consulte !atributos.";
     if (amount < 1 || amount > player.attributePoints) return `Você tem apenas ${player.attributePoints} ponto(s) disponível(is).`;
-    const storageKey = key === "controlechakra" ? "controleChakra" : key;
+    const storageKey = key;
     const current = Number(player.attributes[storageKey] ?? 1);
     if (current + amount > 10) return "Durante o teste, cada atributo tem limite 10.";
     player.attributes[storageKey] = current + amount;
@@ -204,11 +204,11 @@ export async function handleRpgCommand({ from, text, repository }) {
       }
       const fighters = {};
       for (const p of [other, player]) fighters[p.id] = {
-        hp: 100 + Number(p.attributes?.vitalidade ?? 1) * 10,
-        maxHp: 100 + Number(p.attributes?.vitalidade ?? 1) * 10,
+        hp: 100 + Number(p.attributes?.con ?? 1) * 10,
+        maxHp: 100 + Number(p.attributes?.con ?? 1) * 10,
         chakra: Number(p.chakra ?? 100), maxChakra: Number(p.maxChakra ?? 100), guarding:false
       };
-      const initiative = p => Number(p.attributes?.agilidade ?? 1) + Math.floor(Math.random()*20)+1;
+      const initiative = p => Number(p.attributes?.vel ?? 1) + Math.floor(Math.random()*20)+1;
       const first = initiative(other) >= initiative(player) ? other.id : player.id;
       const state = {status:"active", challenger:other.id, target:player.id, combat:{fighters,turn:first,round:1}};
       await saveBoth(other, player, state);
@@ -243,9 +243,9 @@ export async function handleRpgCommand({ from, text, repository }) {
     const roll = () => Math.floor(Math.random()*20)+1;
     let result = "";
     if (sub === "atacar") {
-      const hit = roll()+Number(player.attributes?.forca??1)+Number(player.attributes?.agilidade??1) >= roll()+Number(other.attributes?.agilidade??1)+Number(other.attributes?.percepcao??1);
+      const hit = roll()+Number(player.attributes?.tai??1)+Number(player.attributes?.vel??1) >= roll()+Number(other.attributes?.vel??1)+Number(other.attributes?.per??1);
       if (hit) {
-        let damage = 10+Number(player.attributes?.forca??1)*2+Math.floor(Math.random()*6);
+        let damage = 10+Number(player.attributes?.tai??1)*2+Math.floor(Math.random()*6);
         if (foe.guarding) damage=Math.ceil(damage/2);
         foe.hp=Math.max(0,foe.hp-damage); foe.guarding=false;
         result="Ataque acertou e causou "+damage+" de dano.";
@@ -275,7 +275,9 @@ export async function handleRpgCommand({ from, text, repository }) {
       } else if (player.style==="marionetista" && name==="manobra defensiva") {
         me.guarding=true; result="Sua marionete reforçou sua defesa.";
       } else {
-        const bonus=Number(player.attributes?.inteligencia??1)+Number(player.attributes?.controleChakra??1);
+        const mainAttribute=player.style==="genjutsu"?"gen":player.style==="taijutsu"?"tai":"nin";
+        const supportAttribute=player.style==="genjutsu"?"per":player.style==="taijutsu"?"vel":"con";
+        const bonus=Number(player.attributes?.[mainAttribute]??1)+Number(player.attributes?.[supportAttribute]??1);
         const hit=roll()+bonus>=roll()+Number(other.attributes?.agilidade??1)+Number(other.attributes?.percepcao??1);
         if (hit) {
           let damage=technique[2]+Math.floor(bonus/2)+Math.floor(Math.random()*6);
