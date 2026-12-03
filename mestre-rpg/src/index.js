@@ -3,6 +3,7 @@ import { Client, GatewayIntentBits, Partials, ChannelType } from "discord.js";
 import { startCharacterCreation, handleCharacterInteraction } from "./character-builder.js";
 import pg from "pg";
 import { ATTRIBUTE_LABELS, STYLES, CLANS, SKILLS, normalize, resolveCheck, getSkillBonus, getClanBonus, formatCheck } from "./engine.js";
+import { ensureCombatSchema, createSession, combatEmbed } from "./combat.js";
 
 const { Pool } = pg;
 const token = process.env.MESTRE_DISCORD_TOKEN;
@@ -25,6 +26,7 @@ await pool.query("ALTER TABLE mestre_characters ADD COLUMN IF NOT EXISTS skills 
 await pool.query("ALTER TABLE mestre_campaigns ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'server'");
 await pool.query("ALTER TABLE mestre_campaigns ADD COLUMN IF NOT EXISTS owner_id TEXT");
 await pool.query("ALTER TABLE mestre_campaigns ADD COLUMN IF NOT EXISTS player_ids JSONB NOT NULL DEFAULT '[]'::jsonb");
+await ensureCombatSchema(pool);
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent], partials: [Partials.Channel] });
 const SYSTEM_PROMPT = "Você é Renkage, o mestre carismático, inteligente, brincalhão e estratégico do Shinobi no Michi. Conduz missões, treinamentos e aventuras como narrador imparcial. Fora do RP, conversa de forma natural e acolhedora, sem transformar papo comum em ações de personagem.\n" +
@@ -41,7 +43,8 @@ const slashCommands = [
   { name: "campanha", description: "Inicia uma campanha neste canal", options: [{ type: 3, name: "nome", description: "Nome da campanha", required: true }] },
   { name: "encerrar", description: "Encerra a campanha neste canal" },
   { name: "teste", description: "Rola um teste de perícia", options: [{ type: 3, name: "pericia", description: "Nome da perícia", required: true }, { type: 4, name: "dificuldade", description: "Dificuldade entre 5 e 30", required: true, min_value: 5, max_value: 30 }] },
-  { name: "solo", description: "Cria uma sala privada de RP com um amigo", options: [{ type: 6, name: "amigo", description: "Jogador que participará", required: true }, { type: 3, name: "nome", description: "Nome da aventura", required: false }] }
+  { name: "solo", description: "Cria uma sala privada de RP com um amigo", options: [{ type: 6, name: "amigo", description: "Jogador que participará", required: true }, { type: 3, name: "nome", description: "Nome da aventura", required: false }] },
+  { name: "sessao", description: "Inicia uma sessão de RPG", options: [{type:3,name:"nome",description:"Nome da sessão",required:true},{type:3,name:"cenario",description:"Cenário e situação inicial",required:true},{type:6,name:"jogador1",description:"Primeiro jogador",required:true},{type:6,name:"jogador2",description:"Segundo jogador",required:true},{type:6,name:"jogador3",description:"Terceiro jogador",required:false},{type:6,name:"jogador4",description:"Quarto jogador",required:false}] }
 ];
 
 async function handleSlashCommand(interaction) {
@@ -81,6 +84,20 @@ async function handleSlashCommand(interaction) {
     const skill = SKILLS[skillKey];
     const check = resolveCheck({ attributeValue: Number(character.attributes[skill.attribute] || 0), skillBonus: getSkillBonus(character, skillKey), clanBonus: getClanBonus(character, skillKey), difficulty });
     return interaction.reply({ content: formatCheck(check, skill.label) });
+  }
+  if (name === "sessao") {
+    const title=interaction.options.getString("nome",true).trim();
+    const scenario=interaction.options.getString("cenario",true).trim();
+    const users=[1,2,3,4].map(n=>interaction.options.getUser("jogador"+n)).filter(Boolean);
+    if(users.some(u=>u.bot) || new Set(users.map(u=>u.id)).size!==users.length) return interaction.reply({content:"Selecione jogadores humanos e diferentes.",ephemeral:true});
+    const ids=users.map(u=>u.id);
+    if(!ids.includes(interaction.user.id)) ids.unshift(interaction.user.id);
+    await interaction.deferReply();
+    try {
+      const chars=await createSession(pool,{channelId:interaction.channelId,guildId:interaction.guildId,title,scenario,ownerId:interaction.user.id,playerIds:ids});
+      await pool.query("UPDATE mestre_campaigns SET active=FALSE,updated_at=NOW() WHERE channel_id=$1",[interaction.channelId]);
+      return interaction.editReply({content:"Sessão iniciada! Combates começam a média distância (20 metros). Só ações com RP: serão consideradas.",embeds:[combatEmbed({title,scenario},chars)]});
+    } catch(error) { return interaction.editReply({content:error.message||"Não consegui iniciar a sessão."}); }
   }
   if (name === "solo") {
     const friend = interaction.options.getUser("amigo", true);
