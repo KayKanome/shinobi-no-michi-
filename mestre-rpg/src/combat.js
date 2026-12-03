@@ -116,9 +116,9 @@ export async function syncCombatSheet(pool,guildId,userId) {
   const p=source.rows[0].data||{},attrs=p.attributes||{};
   const mapped={
     tai:pick(attrs,["tai","TAI","forca","força"]),
-    nin:pick(attrs,["nin","NIN","inteligencia","inteligência","ninjutsu"]),
-    gen:pick(attrs,["gen","GEN","controleChakra","controlechakra","genjutsu"]),
-    con:pick(attrs,["con","CON","vitalidade"]),
+    nin:pick(attrs,["nin","NIN","ninjutsu"]),
+    gen:pick(attrs,["gen","GEN","genjutsu"]),
+    con:pick(attrs,["con","CON","controleChakra","controlechakra"]),
     vel:pick(attrs,["vel","VEL","agilidade"]),
     per:pick(attrs,["per","PER","percepcao","percepção"])
   };
