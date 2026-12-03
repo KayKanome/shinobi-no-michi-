@@ -90,7 +90,7 @@ test("sincronização converte legado, preserva PV/CHK e completa o kit", async 
 });
 
 test("sessão exige 2 a 4 fichas prontas e inicia a 20 metros", async () => {
-  const base={clan:"Hyūga",style:"Taijutsu",level:1,attributes:{tai:2,nin:1,gen:1,con:1,vel:2,per:3}};
+  const base={clan:"Hyūga",style:"Taijutsu",element:"Fogo",level:1,attributes:{tai:2,nin:1,gen:1,con:1,vel:2,per:3}};
   const pool=fakePool({"discord:1":{...base,name:"A"},"discord:2":{...base,name:"B"}});
   await createSession(pool,{channelId:"channel",guildId:"guild",title:"Teste",scenario:"Treino",ownerId:"1",playerIds:["1","2"]});
   const insert=pool.writes.find(x=>x.sql.includes("INSERT INTO mestre_sessions"));
@@ -112,7 +112,16 @@ test("sessão não começa sem clã e especialização sorteados", async () => {
 
 
 test("sessão bloqueia fichas com pontos iniciais ainda não distribuídos", async () => {
-  const base={clan:"Hyūga",style:"Taijutsu",level:1,attributePoints:6,initialAttributePointsRemaining:6,attributes:{tai:1,nin:1,gen:1,con:1,vel:1,per:1}};
+  const base={clan:"Hyūga",style:"Taijutsu",element:"Fogo",level:1,attributePoints:6,initialAttributePointsRemaining:6,attributes:{tai:1,nin:1,gen:1,con:1,vel:1,per:1}};
   const pool=fakePool({"discord:1":{...base,name:"A"},"discord:2":{...base,name:"B",attributePoints:0,initialAttributePointsRemaining:0}});
   await assert.rejects(()=>createSession(pool,{channelId:"x",guildId:"g",title:"x",scenario:"x",ownerId:"1",playerIds:["1","2"]}),/distribuir os pontos de atributo/);
+});
+
+
+test("sessão exige elemento sorteado", async () => {
+  const pool=fakePool({
+    "discord:1":{name:"A",clan:"Hyūga",style:"Taijutsu",attributes:{tai:1,nin:1,gen:1,con:1,vel:1,per:1}},
+    "discord:2":{name:"B",clan:"Uchiha",style:"Ninjutsu",element:"Fogo",attributes:{tai:1,nin:1,gen:1,con:1,vel:1,per:1}}
+  });
+  await assert.rejects(()=>createSession(pool,{channelId:"x",guildId:"g",title:"x",scenario:"x",ownerId:"1",playerIds:["1","2"]}),/sortear o elemento/);
 });
