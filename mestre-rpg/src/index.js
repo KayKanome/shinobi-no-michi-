@@ -60,15 +60,7 @@ async function handleSlashCommand(interaction) {
     const attributes = Object.entries(character.attributes).map(([key, value]) => "• " + (ATTRIBUTE_LABELS[key] || key) + ": **" + value + "**");
     return interaction.reply({ content: "**FICHA — " + character.name + "**\nClã: **" + character.clan + "**\nEspecialização: **" + character.primary_style + "**\n" + attributes.join("\n") + "\n*Bônus de especialização: +3 na área escolhida; outras áreas não recebem esse bônus.*", ephemeral: true });
   }
-  if (name === "campanha") {
-    const title = interaction.options.getString("nome", true).trim();
-    if (title.length < 3) return interaction.reply({ content: "O nome precisa ter pelo menos 3 caracteres.", ephemeral: true });
-    const current = await getCampaign(interaction.channelId);
-    const canManage = interaction.memberPermissions?.has("ManageGuild") || interaction.memberPermissions?.has("Administrator");
-    if (current && current.owner_id && current.owner_id !== interaction.user.id && !canManage) return interaction.reply({ content: "Já existe uma campanha ativa neste canal. Apenas quem a iniciou ou a administração pode substituí-la.", ephemeral: true });
-    await pool.query("INSERT INTO mestre_campaigns (channel_id,guild_id,title,history,active,mode,owner_id,player_ids) VALUES ($1,$2,$3,'[]'::jsonb,TRUE,'server',$4,$5::jsonb) ON CONFLICT (channel_id) DO UPDATE SET guild_id=EXCLUDED.guild_id,title=EXCLUDED.title,history='[]'::jsonb,active=TRUE,mode='server',owner_id=EXCLUDED.owner_id,player_ids=EXCLUDED.player_ids,updated_at=NOW()", [interaction.channelId, interaction.guildId, title, interaction.user.id, JSON.stringify([])]);
-    return interaction.reply({ content: "📜 **Campanha iniciada: " + title + "**\nDescrevam suas ações neste canal. Eu conduzirei a aventura." });
-  }
+  if (name === "campanha") return interaction.reply({content:"Para iniciar uma sessão com jogadores e fichas sincronizadas, use /sessao. Para uma aventura privada com um amigo, use /solo.",ephemeral:true});
   if (name === "encerrar") {
     const current = await getCampaign(interaction.channelId);
     if (!current) return interaction.reply({ content: "Não há campanha ativa neste canal.", ephemeral: true });
@@ -99,7 +91,7 @@ async function handleSlashCommand(interaction) {
     await interaction.deferReply();
     try {
       const chars=await createSession(pool,{channelId:interaction.channelId,guildId:interaction.guildId,title,scenario,ownerId:interaction.user.id,playerIds:ids});
-      await pool.query("UPDATE mestre_campaigns SET active=FALSE,updated_at=NOW() WHERE channel_id=$1",[interaction.channelId]);
+      await pool.query("INSERT INTO mestre_campaigns(channel_id,guild_id,title,history,active,mode,owner_id,player_ids) VALUES($1,$2,$3,'[]'::jsonb,TRUE,'server',$4,$5::jsonb) ON CONFLICT(channel_id) DO UPDATE SET title=EXCLUDED.title,history='[]'::jsonb,active=TRUE,mode='server',owner_id=EXCLUDED.owner_id,player_ids=EXCLUDED.player_ids,updated_at=NOW()",[interaction.channelId,interaction.guildId,title,interaction.user.id,JSON.stringify(ids)]);
       const dmResults=await Promise.allSettled(chars.map(async character=>{
         const user=await client.users.fetch(character.user_id);
         await user.send({content:"🔒 Sua ficha de combate privada para **"+title+"** está pronta. Use /ficha-combate para consultá-la novamente.",embeds:[privateCombatEmbed(character)]});
@@ -172,17 +164,7 @@ async function handleCommand(message, args) {
     await createSession(pool,{channelId:thread.id,guildId:message.guildId,title,scenario:"Aventura privada. O mestre apresenta a cena inicial.",ownerId:message.author.id,playerIds:[message.author.id,friend.id]});
     return message.reply("Sala privada criada: "+thread.toString()+". Renkage já está ativo nela.");
   }
-  if (sub === "campanha") {
-    const title = args.slice(1).join(" ").trim();
-    if (title.length < 3) return message.reply("Dê um nome. Exemplo: !mestre campanha O Exame Chunin");
-    const current = await getCampaign(message.channelId);
-    const canManage = message.memberPermissions?.has("ManageGuild") || message.memberPermissions?.has("Administrator");
-    if (current && current.owner_id && current.owner_id !== message.author.id && !canManage) {
-      return message.reply("Já existe uma campanha ativa neste canal. Apenas quem a iniciou ou a administração pode substituí-la.");
-    }
-    await pool.query("INSERT INTO mestre_campaigns (channel_id,guild_id,title,history,active,mode,owner_id,player_ids) VALUES ($1,$2,$3,'[]'::jsonb,TRUE,'server',$4,$5::jsonb) ON CONFLICT (channel_id) DO UPDATE SET guild_id=EXCLUDED.guild_id,title=EXCLUDED.title,history='[]'::jsonb,active=TRUE,mode='server',owner_id=EXCLUDED.owner_id,player_ids=EXCLUDED.player_ids,updated_at=NOW()", [message.channelId, message.guildId, title, message.author.id, JSON.stringify([])]);
-    return message.reply("📜 **Campanha iniciada: " + title + "**\nDescrevam suas ações neste canal. Eu conduzirei a aventura.");
-  }
+  if (sub === "campanha") return message.reply("Para iniciar uma sessão com jogadores e fichas sincronizadas, use /sessao. Para uma aventura privada com um amigo, use /solo.");
   if (sub === "encerrar") {
     const current = await getCampaign(message.channelId);
     if (!current) return message.reply("Não há campanha ativa neste canal.");
