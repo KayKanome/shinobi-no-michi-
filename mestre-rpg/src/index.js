@@ -38,7 +38,6 @@ const slashCommands = [
   { name: "criar", description: "Abre a criação privada da sua ficha" },
   { name: "ficha", description: "Consulta sua ficha de personagem" },
   { name: "ficha-combate", description: "Abre sua ficha de combate privada" },
-  { name: "campanha", description: "Inicia uma campanha neste canal", options: [{ type: 3, name: "nome", description: "Nome da campanha", required: true }] },
   { name: "encerrar", description: "Encerra a campanha neste canal" },
   { name: "teste", description: "Rola um teste de perícia", options: [{ type: 3, name: "pericia", description: "Nome da perícia", required: true }, { type: 4, name: "dificuldade", description: "Dificuldade entre 5 e 30", required: true, min_value: 5, max_value: 30 }] },
   { name: "solo", description: "Cria uma sala privada de RP com um amigo", options: [{ type: 6, name: "amigo", description: "Jogador que participará", required: true }, { type: 3, name: "nome", description: "Nome da aventura", required: false }] },
@@ -48,7 +47,7 @@ const slashCommands = [
 async function handleSlashCommand(interaction) {
   const name = interaction.commandName;
   if (name === "ajuda") return interaction.reply({ content: helpText().replaceAll("!renkage ", "/").replaceAll("!mestre ", "/"), ephemeral: true });
-  if (name === "criar") return interaction.reply({content:"A ficha principal é criada e administrada pela Momoka. Abra /social → Personagem para cadastrar sua identidade de RP e use !registrar SeuNome para criar seu registro shinobi. O Renkage sincroniza os dados da Momoka automaticamente.",ephemeral:true});
+  if (name === "criar") return interaction.reply({content:"Crie ou selecione seu personagem em /personagem na Momoka. No painel do personagem, abra Ficha Shinobi para sortear clã e especialização, distribuir atributos e sortear elemento. Depois use /sessao para começar.",ephemeral:true});
   if (name === "ficha-combate") {
     const character=await syncCombatSheet(pool,interaction.guildId,interaction.user.id);
     if(!character) return interaction.reply({content:"Você precisa ter um personagem registrado na Momoka.",ephemeral:true});
@@ -148,12 +147,12 @@ async function replyLong(message, content) {
   for (let i = 0; i < value.length; i += 1900) await message.reply(value.slice(i, i + 1900));
 }
 function helpText() {
-  return ["**MESTRE RPG — COMANDOS**", "!mestre campanha Nome — inicia campanha neste canal", "!mestre encerrar — encerra a campanha", "!renkage criar — abre a criação privada da ficha", "!renkage solo @amigo Nome — abre RP privado com um amigo", "!mestre ficha — consulta ficha", "!mestre teste perícia dificuldade — rola 1d20 + atributo + bônus", "!mestre ajuda — mostra ajuda", "", "Use /sessao ou /solo. Durante a sessão, o Renkage só considera mensagens iniciadas com RP:."].join("\n");
+  return ["**MESTRE RPG — COMANDOS**", "!mestre encerrar — encerra a campanha", "!renkage criar — abre a criação privada da ficha", "!renkage solo @amigo Nome — abre RP privado com um amigo", "!mestre ficha — consulta ficha", "!mestre teste perícia dificuldade — rola 1d20 + atributo + bônus", "!mestre ajuda — mostra ajuda", "", "Use /sessao ou /solo. Durante a sessão, o Renkage só considera mensagens iniciadas com RP:."].join("\n");
 }
 async function handleCommand(message, args) {
   const sub = normalize(args[0]);
   if (sub === "ajuda" || !sub) return replyLong(message, helpText());
-  if (sub === "criar" || sub === "personagem") return message.reply("A ficha principal é administrada pela Momoka. Abra /social → Personagem e crie seu registro shinobi com !registrar SeuNome. O Renkage sincroniza os dados automaticamente.");
+  if (sub === "criar" || sub === "personagem") return message.reply("Crie ou selecione seu personagem em /personagem na Momoka e abra Ficha Shinobi para concluir os sorteios e atributos. Depois use /sessao ou /solo.");
   if (sub === "solo") {
     const friend = message.mentions.users.first();
     const title = args.slice(2).join(" ").trim() || "Aventura de Renkage";
