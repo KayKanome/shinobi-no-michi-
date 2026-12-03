@@ -420,6 +420,7 @@ client.on("messageCreate", async message => {
         const rankCost=JUTSU_RANK_COST[String(technique.rank||"").toUpperCase()]??Number(technique.cost??1);
         const cost=Math.max(1,rankCost-masteryCostReduction(c,technique)),actionsNeeded=technique.type==="defense"?0:Math.max(1,Number(technique.actions||1));
         if(c.current_chk<cost)return message.reply("CHK insuficiente para "+technique.name+".");
+        if((technique.type==="genjutsu"||Number(technique.baseDamage||0)>0)&&!target)return message.reply("Marque o alvo com @menção para usar "+technique.name+".");
         if(target&&Number(technique.range||0)>0&&getDistance(state,message.author.id,targetId)>Number(technique.range))return message.reply("O alvo está fora do alcance de "+technique.name+". Distância: "+getDistance(state,message.author.id,targetId)+" m.");
         const seals=checkSealSequence(actionText,technique);
         if(!seals.ok&&seals.missing)return message.reply("Informe os selos na própria ação. Exemplo: RP: uso "+technique.name+"; selos: "+(technique.seals||[]).join(", ")+".");
