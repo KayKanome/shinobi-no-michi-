@@ -88,6 +88,7 @@ test("ficha nova usa os seis atributos oficiais", () => {
   const player = createPlayer("novo", "Shinobi", 1000);
   assert.deepEqual(player.attributes, { tai: 1, nin: 1, gen: 1, con: 1, vel: 1, per: 1 });
   assert.equal(player.attributePoints, 6);
+  assert.equal(player.village, "Dawnagakure");
 });
 
 test("migração preserva atributos antigos e converte os equivalentes", () => {
@@ -98,6 +99,7 @@ test("migração preserva atributos antigos e converte os equivalentes", () => {
   assert.equal(player.attributePoints, 1);
   assert.equal(player.initialAttributePointsRemaining, 1);
   assert.equal(player.attributeSchemaVersion, 2);
+  assert.equal(player.village, "Dawnagakure");
 });
 
 
