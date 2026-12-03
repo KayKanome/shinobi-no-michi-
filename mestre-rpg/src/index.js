@@ -3,7 +3,7 @@ import { Client, GatewayIntentBits, Partials, ChannelType } from "discord.js";
 import { startCharacterCreation, handleCharacterInteraction } from "./character-builder.js";
 import pg from "pg";
 import { ATTRIBUTE_LABELS, STYLES, CLANS, SKILLS, normalize, resolveCheck, getSkillBonus, getClanBonus, formatCheck } from "./engine.js";
-import { ensureCombatSchema, createSession, combatEmbed } from "./combat.js";
+import { ensureCombatSchema, createSession, combatEmbed, privateCombatEmbed, syncCombatSheet } from "./combat.js";
 
 const { Pool } = pg;
 const token = process.env.MESTRE_DISCORD_TOKEN;
@@ -40,6 +40,7 @@ const slashCommands = [
   { name: "ajuda", description: "Mostra os comandos do Renkage" },
   { name: "criar", description: "Abre a criação privada da sua ficha" },
   { name: "ficha", description: "Consulta sua ficha de personagem" },
+  { name: "ficha-combate", description: "Abre sua ficha de combate privada" },
   { name: "campanha", description: "Inicia uma campanha neste canal", options: [{ type: 3, name: "nome", description: "Nome da campanha", required: true }] },
   { name: "encerrar", description: "Encerra a campanha neste canal" },
   { name: "teste", description: "Rola um teste de perícia", options: [{ type: 3, name: "pericia", description: "Nome da perícia", required: true }, { type: 4, name: "dificuldade", description: "Dificuldade entre 5 e 30", required: true, min_value: 5, max_value: 30 }] },
@@ -51,6 +52,11 @@ async function handleSlashCommand(interaction) {
   const name = interaction.commandName;
   if (name === "ajuda") return interaction.reply({ content: helpText().replaceAll("!renkage ", "/").replaceAll("!mestre ", "/"), ephemeral: true });
   if (name === "criar") return startCharacterCreation({ author: interaction.user, reply: (payload) => interaction.reply({ ...payload, ephemeral: true }) });
+  if (name === "ficha-combate") {
+    const character=await syncCombatSheet(pool,interaction.guildId,interaction.user.id);
+    if(!character) return interaction.reply({content:"Você precisa ter um personagem registrado na Momoka.",ephemeral:true});
+    return interaction.reply({embeds:[privateCombatEmbed(character)],ephemeral:true});
+  }
   if (name === "ficha") {
     const character = await getCharacter(interaction.guildId, interaction.user.id);
     if (!character) return interaction.reply({ content: "Você ainda não tem ficha. Use /criar para abrir o painel.", ephemeral: true });
@@ -96,7 +102,12 @@ async function handleSlashCommand(interaction) {
     try {
       const chars=await createSession(pool,{channelId:interaction.channelId,guildId:interaction.guildId,title,scenario,ownerId:interaction.user.id,playerIds:ids});
       await pool.query("UPDATE mestre_campaigns SET active=FALSE,updated_at=NOW() WHERE channel_id=$1",[interaction.channelId]);
-      return interaction.editReply({content:"Sessão iniciada! Combates começam a média distância (20 metros). Só ações com RP: serão consideradas.",embeds:[combatEmbed({title,scenario},chars)]});
+      const dmResults=await Promise.allSettled(chars.map(async character=>{
+        const user=await client.users.fetch(character.user_id);
+        await user.send({content:"🔒 Sua ficha de combate privada para **"+title+"** está pronta. Use /ficha-combate para consultá-la novamente.",embeds:[privateCombatEmbed(character)]});
+      }));
+      const dmFailed=dmResults.filter(r=>r.status==="rejected").length;
+      return interaction.editReply({content:"🥷 **Sessão iniciada!** Distância inicial: média (20 metros). O Renkage só considera mensagens iniciadas com `RP:`. As fichas individuais foram enviadas por mensagem privada."+(dmFailed?" Não consegui enviar "+dmFailed+" ficha(s) por DM; os jogadores podem usar /ficha-combate.":"") ,embeds:[combatEmbed({title,scenario})]});
     } catch(error) { return interaction.editReply({content:error.message||"Não consegui iniciar a sessão."}); }
   }
   if (name === "solo") {
@@ -118,8 +129,7 @@ async function getCampaign(channelId) {
   return result.rows[0] ?? null;
 }
 async function getCharacter(guildId, ownerId) {
-  const result = await pool.query("SELECT * FROM mestre_characters WHERE guild_id=$1 AND owner_id=$2", [guildId, ownerId]);
-  return result.rows[0] ?? null;
+  return syncCombatSheet(pool,guildId,ownerId);
 }
 async function callGM(history, playerContext) {
   const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -244,6 +254,11 @@ client.on("messageCreate", async message => {
     await message.channel.sendTyping();
     const result=await callGM(history,context);
     await message.reply({content:"**"+character.name+"**\\n"+String(result.narration||"A ação foi registrada.").slice(0,1600),allowedMentions:{repliedUser:false}});
+    const refreshed=await syncCombatSheet(pool,message.guildId,message.author.id);
+    if(refreshed){
+      try { const user=await client.users.fetch(message.author.id); await user.send({embeds:[privateCombatEmbed(refreshed)]}); }
+      catch(dmError) { console.warn("Não foi possível atualizar ficha privada por DM:",dmError.message); }
+    }
     history.push({role:"assistant",content:JSON.stringify(result)});
     await pool.query("UPDATE mestre_sessions SET state=$1::jsonb,updated_at=NOW() WHERE channel_id=$2",[JSON.stringify({...session.state,history:history.slice(-14)}),message.channelId]);
   } catch(error) {
