@@ -136,26 +136,3 @@ export async function createSession(pool,{channelId,guildId,title,scenario,owner
     [channelId,guildId,title,scenario,JSON.stringify(playerIds),JSON.stringify(state),ownerId]);
   return chars;
 }
-export async function createSession(pool,{channelId,guildId,title,scenario,ownerId,playerIds}) {
-  const chars=await pool.query("SELECT * FROM mestre_characters WHERE guild_id=$1 AND owner_id = ANY($2::text[])",[guildId,playerIds]);
-  if(chars.rowCount!==playerIds.length) throw new Error("Todos os jogadores precisam ter uma ficha criada na Momoka/Renkage antes da sessão.");
-  for(const c of chars.rows){
-    const kit=starterKit(c.element);
-    await pool.query(`UPDATE mestre_characters SET
-      max_pv=GREATEST(max_pv,30+5*level+5*COALESCE((attributes->>'tai')::int,(attributes->>'forca')::int,1)),
-      max_chk=GREATEST(max_chk,20+5*level+5*COALESCE((attributes->>'con')::int,(attributes->>'controleChakra')::int,1)),
-      current_pv=GREATEST(max_pv,30+5*level+5*COALESCE((attributes->>'tai')::int,(attributes->>'forca')::int,1)),
-      current_chk=GREATEST(max_chk,20+5*level+5*COALESCE((attributes->>'con')::int,(attributes->>'controleChakra')::int,1)),
-      inventory=CASE WHEN inventory='{}'::jsonb THEN $2::jsonb ELSE inventory END,
-      known_jutsus=CASE WHEN known_jutsus='[]'::jsonb THEN $3::jsonb ELSE known_jutsus END,
-      combat_actions=3,combat_reaction=TRUE,conditions='[]'::jsonb
-      WHERE id=$1`,[c.id,JSON.stringify({weapons:kit.weapons,tools:kit.tools}),JSON.stringify(kit.jutsus)]);
-  }
-  const state={distanceMeters:20,distanceCategory:"Média",round:1,turnIndex:0,actions:{},reactions:{}};
-  await pool.query(`INSERT INTO mestre_sessions(channel_id,guild_id,title,scenario,player_ids,state,active,owner_id)
-    VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,TRUE,$7)
-    ON CONFLICT(channel_id) DO UPDATE SET title=EXCLUDED.title,scenario=EXCLUDED.scenario,
-    player_ids=EXCLUDED.player_ids,state=EXCLUDED.state,active=TRUE,owner_id=EXCLUDED.owner_id,updated_at=NOW()`,
-    [channelId,guildId,title,scenario,JSON.stringify(playerIds),JSON.stringify(state),ownerId]);
-  return chars.rows;
-}
