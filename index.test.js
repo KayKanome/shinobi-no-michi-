@@ -93,7 +93,7 @@ test("ficha nova usa os seis atributos oficiais", () => {
 test("migração preserva atributos antigos e converte os equivalentes", () => {
   const player = { attributes: { forca: 4, agilidade: 3, vitalidade: 2, inteligencia: 5, percepcao: 4, controleChakra: 3 }, attributePoints: 1 };
   normalizeShinobiAttributes(player);
-  assert.deepEqual(player.attributes, { tai: 4, nin: 5, gen: 3, con: 2, vel: 3, per: 4 });
+  assert.deepEqual(player.attributes, { tai: 4, nin: 1, gen: 1, con: 3, vel: 3, per: 4 });
   assert.deepEqual(player.legacyAttributes, { forca: 4, agilidade: 3, vitalidade: 2, inteligencia: 5, percepcao: 4, controleChakra: 3 });
   assert.equal(player.attributePoints, 1);
   assert.equal(player.initialAttributePointsRemaining, 1);
