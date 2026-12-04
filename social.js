@@ -335,22 +335,51 @@ const CLAN_INFO = {
   "Hoshikage":["⭐","Tradição estelar e técnicas incomuns."]
 };
 
-function clanRollPanel(player, ownerId) {
-  const draft=player.clanDraft;
-  const embed=new EmbedBuilder().setColor(0xB85C38).setTitle("🎲 Sorteio de Clã")
-    .setDescription("Escolha um dos três clãs sorteados. Você pode rerrolar até duas vezes; cada novo sorteio evita os clãs que já apareceram.")
-    .addFields({name:"Sorteio "+(draft.rerolls+1)+"/3",value:draft.options.map((name,i)=>{const info=CLAN_INFO[name]||["🥷","Tradição shinobi própria."];return (i+1)+". "+info[0]+" **"+name+"** — "+info[1];}).join("\\n")});
-  const row=new ActionRowBuilder().addComponents(draft.options.map((name,i)=>new ButtonBuilder().setCustomId("rp:clanchoose:"+i+":"+ownerId).setLabel(name).setStyle(ButtonStyle.Primary)));
-  const reroll=new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("rp:clanreroll:"+ownerId).setLabel(draft.rerolls<2?"Rerrolar ("+(2-draft.rerolls)+" restantes)":"Último sorteio — escolha um clã").setEmoji("🎲").setStyle(ButtonStyle.Secondary).setDisabled(draft.rerolls>=2),
-    new ButtonBuilder().setCustomId("rp:shinobi:"+ownerId).setLabel("Voltar à ficha").setStyle(ButtonStyle.Secondary)
-  );
-  return {embeds:[embed],components:[row,reroll]};
+function clanEmojiUrl(emoji) {
+  const codepoints = Array.from(emoji)
+    .map(char => char.codePointAt(0).toString(16))
+    .filter(code => code !== "fe0f")
+    .join("-");
+  return "https://cdn.jsdelivr.net/gh/twitter/twemoji@latest/assets/72x72/" + codepoints + ".png";
 }
-function drawClanOptions(history=[]) {
-  const pool=SHINOBI_CLANS.filter(name=>!history.includes(name));
-  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
-  return pool.slice(0,3);
+
+function clanRollPanel(player, ownerId) {
+  const draft = player.clanDraft;
+  const clan = draft.options[0];
+  const info = CLAN_INFO[clan] || ["🥷", "Uma tradição shinobi com técnicas e costumes próprios."];
+  const remaining = 2 - draft.rerolls;
+  const embed = new EmbedBuilder()
+    .setColor(0xB85C38)
+    .setTitle("🎴 Seu clã")
+    .setDescription("O destino apresentou um clã para você. Conheça sua tradição antes de decidir.")
+    .setThumbnail(clanEmojiUrl(info[0]))
+    .addFields(
+      { name: clan, value: info[1], inline: false },
+      { name: "Sorteio", value: (draft.rerolls + 1) + " de 3", inline: true },
+      { name: "Novas tentativas", value: String(remaining), inline: true }
+    )
+    .setFooter({ text: "Escolha este clã ou peça um novo sorteio. Clãs anteriores não se repetem." });
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId("rp:clanchoose:0:" + ownerId)
+      .setLabel("Escolher este clã")
+      .setEmoji("✅")
+      .setStyle(ButtonStyle.Success),
+    new ButtonBuilder()
+      .setCustomId("rp:clanreroll:" + ownerId)
+      .setLabel("Sortear outro")
+      .setEmoji("🎲")
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(draft.rerolls >= 2)
+  );
+  return { embeds: [embed], components: [row] };
+}
+function drawClanOptions(history = []) {
+  const pool = SHINOBI_CLANS.filter(name => !history.includes(name));
+  if (!pool.length) return [];
+  const index = Math.floor(Math.random() * pool.length);
+  return [pool[index]];
 }
 function shinobiPlayerEmbed(player, portraitUrl = null) {
   const attrs = player.attributes || {};
@@ -660,6 +689,7 @@ export async function setupSocialInteractions(client, repository) {
           if(player.clan && player.clan!=="Sem clã") return interaction.reply({content:"Seu clã já foi escolhido: **"+player.clan+"**. O sorteio não pode ser repetido depois da escolha.",ephemeral:true});
           if(player.clanDraft) return interaction.update(clanRollPanel(player,ownerId));
           const options=drawClanOptions([]);
+          if(!options.length) return interaction.reply({content:"Não há clãs disponíveis para sortear.",ephemeral:true});
           player.clanDraft={options,history:options,rerolls:0};
           await repository.savePlayer(player);
           return interaction.update(clanRollPanel(player,ownerId));
@@ -670,6 +700,7 @@ export async function setupSocialInteractions(client, repository) {
           if(player.clanDraft.rerolls>=2) return interaction.reply({content:"Este foi seu terceiro sorteio. Agora você precisa escolher um dos clãs apresentados.",ephemeral:true});
           const history=player.clanDraft.history||player.clanDraft.options;
           const options=drawClanOptions(history);
+          if(!options.length) return interaction.reply({content:"Não há mais clãs disponíveis para um novo sorteio.",ephemeral:true});
           player.clanDraft={options,history:[...history,...options],rerolls:player.clanDraft.rerolls+1};
           await repository.savePlayer(player);
           return interaction.update(clanRollPanel(player,ownerId));
