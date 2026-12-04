@@ -321,11 +321,12 @@ client.on("messageCreate", async message => {
     catch (error) { console.error("Erro no comando:",error); await message.reply("Ocorreu um erro ao executar o comando."); }
     return;
   }
-  if (!/^RP\s*:/i.test(content)) return;
+  const rpMatch = content.match(/^RP(?:zinho|zão|zao)?\s*:\s*([\s\S]*)$/i);
+  if (!rpMatch) return;
   const found=await pool.query("SELECT * FROM mestre_sessions WHERE channel_id=$1 AND active=TRUE",[message.channelId]).catch(()=>({rows:[]}));
   const session=found.rows[0];
   if(!session || !(session.player_ids||[]).includes(message.author.id)) return;
-  const actionText=content.replace(/^RP\s*:/i,"").trim();
+  const actionText=rpMatch[1].trim();
   if(!actionText) return message.reply("Depois de RP:, descreva a ação.");
   try {
     const c=await syncCombatSheet(pool,message.guildId,message.author.id);
