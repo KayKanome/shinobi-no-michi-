@@ -344,6 +344,14 @@ const localStore = {
       return player;
     });
   },
+  async resetShinobiPlayer(id) {
+    return serializeWrite(async () => {
+      const database = await readDatabase();
+      delete database.players[id];
+      await writeDatabase(database);
+      return true;
+    });
+  },
   async getAllPlayers() {
     await writeQueue;
     const database = await readDatabase();
@@ -644,6 +652,13 @@ function createPostgresStore() {
         [player.id, JSON.stringify(player)]
       );
       return player;
+    },
+    async resetShinobiPlayer(id) {
+      await initialize();
+      const userId = String(id).replace(/^discord:/, "");
+      await pool.query("DELETE FROM mestre_combat_sheets WHERE user_id=$1", [userId]);
+      await pool.query("DELETE FROM shinobi_players WHERE id=$1", [id]);
+      return true;
     },
     async getAllPlayers() {
       await initialize();
@@ -1067,7 +1082,7 @@ export async function startDiscordBot() {
     try {
       if (!message.guild || message.author.bot || !message.content.trim()) return;
       noteCommunityActivity(message);
-      if (/^RP\./i.test(message.content.trimStart())) {
+      if (/^RP(?:zinho|zão|zao)?\s*:/i.test(message.content.trimStart())) {
         const firstRpDelivery = await store.claimMessage(`discord:${message.id}`);
         if (!firstRpDelivery) return;
         await handleRpMessage(message, client, store);
