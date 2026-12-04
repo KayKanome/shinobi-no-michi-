@@ -387,16 +387,17 @@ function shinobiPlayerEmbed(player, portraitUrl = null) {
     .setTitle("⚔️ " + player.name)
     .setDescription(
       "**" + (player.clan || "Sem clã") + "**" +
-      "\n" + (player.village || "Dawnagakure") + "  /  " + (player.rank || "Estudante") +
       "\n*Ficha de personagem • Shinobi no Michi*"
     )
     .addFields(
-      { name: "✦ PROGRESSÃO", value: "**NÍVEL " + level + "**  ·  " + (player.rank || "Estudante") + "\n" + bar(xp, xpGoal) + "  " + xp + "/" + xpGoal + " XP\nPontos livres: **" + (player.attributePoints ?? 0) + "**", inline: false },
+      { name: "✦ PROGRESSÃO", value: "**NÍVEL " + level + "**\n" + bar(xp, xpGoal) + "  " + xp + "/" + xpGoal + " XP\nPontos livres: **" + (player.attributePoints ?? 0) + "**", inline: false },
       { name: "🏯 CLÃ", value: "**" + (player.clan || "Não definido") + "**", inline: true },
       { name: "🌪️ NATUREZA", value: "**" + (player.element || "Pendente") + "**", inline: true },
-      { name: "⚔️ TAI       🌀 NIN", value: "**" + (attrs.tai ?? 1) + "       " + (attrs.nin ?? 1) + "**", inline: true },
-      { name: "🪞 GEN       🔷 CON", value: "**" + (attrs.gen ?? 1) + "       " + (attrs.con ?? 1) + "**", inline: true },
-      { name: "💨 VEL       👁️ PER", value: "**" + (attrs.vel ?? 1) + "       " + (attrs.per ?? 1) + "**", inline: true },
+      { name: "⚔️ ATRIBUTOS", value: "```
+TAI  " + (attrs.tai ?? 1) + "       NIN  " + (attrs.nin ?? 1) + "
+GEN  " + (attrs.gen ?? 1) + "       CON  " + (attrs.con ?? 1) + "
+VEL  " + (attrs.vel ?? 1) + "       PER  " + (attrs.per ?? 1) + "
+```", inline: false },
       { name: "❤️ VITALIDADE", value: "**" + hpMax + " PV**\n" + bar(hpMax, hpMax), inline: true },
       { name: "🔹 CHAKRA", value: "**" + chakraMax + " CHK**\n" + bar(chakraMax, chakraMax), inline: true },
       { name: "📚 MAESTRIAS", value: Object.entries(masteryLabels).map(([key, label]) => "**" + label + "**  " + masteryBar(masters[key])).join("\n"), inline: false },
@@ -475,7 +476,7 @@ async function publishAsRpCharacter(channel, client, character, ownerId, text) {
 }
 
 export async function handleRpMessage(message, client, repository) {
-  const match = String(message.content ?? "").trimStart().match(/^RP(?:\.|:)\s*([\s\S]*)$/i);
+  const match = String(message.content ?? "").trimStart().match(/^RP(?:zinho|zão|zao)?\s*:\s*([\s\S]*)$/i);
   if (!match) return false;
   const text = match[1].trim();
   if (!text) {
@@ -721,7 +722,8 @@ export async function setupSocialInteractions(client, repository) {
         }
         if (interaction.isButton() && parts[1] === "delete") {
           const deleted = await repository.deleteRpCharacter(ownerId, parts[2]);
-          return interaction.update({ content: deleted ? "Personagem excluído. 🌸" : "Não encontrei esse personagem.", ...rpHomePanel(ownerId, await repository.getRpCharacters(ownerId)) });
+          if (deleted) await repository.resetShinobiPlayer("discord:" + ownerId);
+          return interaction.update({ content: deleted ? "Personagem excluído. Sua ficha Shinobi foi reiniciada; ao criar outro personagem, você fará todos os sorteios e distribuirá os atributos novamente. 🌸" : "Não encontrei esse personagem.", ...rpHomePanel(ownerId, await repository.getRpCharacters(ownerId)) });
         }
         if (interaction.isButton() && parts[1] === "compose") {
           const character = (await repository.getRpCharacters(ownerId)).find(item => item.id === parts[2]);
