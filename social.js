@@ -425,8 +425,6 @@ function shinobiPlayerEmbed(player, portraitUrl = null) {
       { name: "⚔️ ATRIBUTOS", value: "\`\`\`\nTAI  " + (attrs.tai ?? 1) + "       NIN  " + (attrs.nin ?? 1) + "\nGEN  " + (attrs.gen ?? 1) + "       CON  " + (attrs.con ?? 1) + "\nVEL  " + (attrs.vel ?? 1) + "       PER  " + (attrs.per ?? 1) + "\n\`\`\`", inline: false },
       { name: "❤️ VITALIDADE", value: "**" + hpMax + " PV**\n" + bar(hpMax, hpMax), inline: true },
       { name: "🔹 CHAKRA", value: "**" + chakraMax + " CHK**\n" + bar(chakraMax, chakraMax), inline: true },
-      { name: "📚 MAESTRIAS", value: Object.entries(masteryLabels).map(([key, label]) => "**" + label + "**  " + masteryBar(masters[key])).join("\n"), inline: false },
-      { name: "📜 TÉCNICAS CONHECIDAS", value: jutsus.length ? jutsus.slice(0, 12).map(name => "・" + name).join("\n") : "Nenhuma técnica registrada.", inline: true },
       { name: "🪆 MARIONETE", value: activePuppet ? "**" + activePuppet.name + "**\nIntegridade: " + (activePuppet.integrity ?? 100) + "/100\nCompartimentos: " + (activePuppet.equipped || []).length + "/" + (activePuppet.slots || 2) : "Nenhuma marionete ativa.", inline: true }
     )
     .setFooter({ text: "SHINOBI NO MICHI  •  Ficha pública | Combate permanece privado" });
