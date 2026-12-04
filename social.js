@@ -393,11 +393,7 @@ function shinobiPlayerEmbed(player, portraitUrl = null) {
       { name: "✦ PROGRESSÃO", value: "**NÍVEL " + level + "**\n" + bar(xp, xpGoal) + "  " + xp + "/" + xpGoal + " XP\nPontos livres: **" + (player.attributePoints ?? 0) + "**", inline: false },
       { name: "🏯 CLÃ", value: "**" + (player.clan || "Não definido") + "**", inline: true },
       { name: "🌪️ NATUREZA", value: "**" + (player.element || "Pendente") + "**", inline: true },
-      { name: "⚔️ ATRIBUTOS", value: "```
-TAI  " + (attrs.tai ?? 1) + "       NIN  " + (attrs.nin ?? 1) + "
-GEN  " + (attrs.gen ?? 1) + "       CON  " + (attrs.con ?? 1) + "
-VEL  " + (attrs.vel ?? 1) + "       PER  " + (attrs.per ?? 1) + "
-```", inline: false },
+      { name: "⚔️ ATRIBUTOS", value: "\`\`\`\nTAI  " + (attrs.tai ?? 1) + "       NIN  " + (attrs.nin ?? 1) + "\nGEN  " + (attrs.gen ?? 1) + "       CON  " + (attrs.con ?? 1) + "\nVEL  " + (attrs.vel ?? 1) + "       PER  " + (attrs.per ?? 1) + "\n\`\`\`", inline: false },
       { name: "❤️ VITALIDADE", value: "**" + hpMax + " PV**\n" + bar(hpMax, hpMax), inline: true },
       { name: "🔹 CHAKRA", value: "**" + chakraMax + " CHK**\n" + bar(chakraMax, chakraMax), inline: true },
       { name: "📚 MAESTRIAS", value: Object.entries(masteryLabels).map(([key, label]) => "**" + label + "**  " + masteryBar(masters[key])).join("\n"), inline: false },
