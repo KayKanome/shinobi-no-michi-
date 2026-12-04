@@ -435,14 +435,53 @@ function shinobiPlayerEmbed(player, portraitUrl = null) {
 }
 function shinobiSheetControls(ownerId,player) {
   const attrs={tai:"TAI — Taijutsu",nin:"NIN — Ninjutsu",gen:"GEN — Genjutsu",con:"CON — Controle de Chakra",vel:"VEL — Velocidade",per:"PER — Percepção"};
-  const buttons=new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("rp:clanroll:"+ownerId).setLabel("Sortear clã").setEmoji("🎲").setStyle(ButtonStyle.Primary).setDisabled(Boolean(player.clan&&player.clan!=="Sem clã")),
-    new ButtonBuilder().setCustomId("rp:elementroll:"+ownerId).setLabel("Sortear elemento").setEmoji("🌪️").setStyle(ButtonStyle.Success).setDisabled(Boolean(player.element))
-  );
+  const rows=[];
+  const rollButtons=[];
+  if(!player.clan || player.clan==="Sem clã") rollButtons.push(new ButtonBuilder().setCustomId("rp:clanroll:"+ownerId).setLabel("Sortear clã").setEmoji("🎲").setStyle(ButtonStyle.Primary));
+  if(!player.element) rollButtons.push(new ButtonBuilder().setCustomId("rp:elementroll:"+ownerId).setLabel("Sortear elemento").setEmoji("🌪️").setStyle(ButtonStyle.Success));
+  if(rollButtons.length) rows.push(new ActionRowBuilder().addComponents(rollButtons));
   const select=new StringSelectMenuBuilder().setCustomId("rp:attrselect:"+ownerId).setPlaceholder("Escolha um atributo para distribuir pontos")
     .addOptions(Object.entries(attrs).map(([value,label])=>({label,value,description:"Pontos disponíveis: "+(player.attributePoints??0)})));
-  const styleRow=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("rp:styleroll:"+ownerId).setLabel("Sortear especialização").setEmoji("🎴").setStyle(ButtonStyle.Primary).setDisabled(Boolean(player.style)));
-  return [buttons,new ActionRowBuilder().addComponents(select),styleRow];
+  rows.push(new ActionRowBuilder().addComponents(select));
+  rows.push(new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("rp:masteries:"+ownerId).setLabel("Maestrias").setEmoji("📚").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("rp:jutsus:"+ownerId).setLabel("Jutsus").setEmoji("📜").setStyle(ButtonStyle.Primary)
+  ));
+  return rows;
+}
+function shinobiMasteryEmbed(player) {
+  const labels={ninjutsu:"Ninjutsu",genjutsu:"Genjutsu",armas:"Armas",ferramentas:"Ferramentas",armadilhas:"Armadilhas",marionetes:"Marionetes"};
+  const masters=player.masteries||{};
+  const bar=value=>{const n=Math.max(0,Math.min(50,Number(value)||0));const filled=Math.round(n/50*12);return "▰".repeat(filled)+"▱".repeat(12-filled)+"  **"+n+"/50**";};
+  const embed=new EmbedBuilder().setColor(0x344B63).setTitle("📚 Maestrias Shinobi")
+    .setDescription("Acompanhe seu domínio em cada área. A evolução é registrada durante treinos, missões e combates.")
+    .addFields(Object.entries(labels).map(([key,label])=>({name:label,value:bar(masters[key]),inline:false})))
+    .setFooter({text:"SHINOBI NO MICHI • Progressão de maestria"});
+  return embed;
+}
+function shinobiJutsusEmbed(player) {
+  const list=player.knownJutsus||[];
+  const embed=new EmbedBuilder().setColor(0x344B63).setTitle("📜 Biblioteca de Jutsus")
+    .setDescription(list.length?"Técnicas conhecidas por **"+player.name+"**. Selecione uma técnica na ficha de combate para utilizá-la.":"Nenhum jutsu registrado.")
+    .setFooter({text:"SHINOBI NO MICHI • Detalhes das técnicas"});
+  for(const raw of list.slice(0,20)){
+    const j=typeof raw==="string"?{name:raw}:raw;
+    const seals=Array.isArray(j.seals)&&j.seals.length?j.seals.join(" → "):"Não especificados";
+    const damage=j.baseDamage??j.damage??0;
+    const rank=j.rank||"Não definido";
+    const element=j.element||"Não definido";
+    const cost=j.cost??"—";
+    const range=j.range!=null?j.range+" m":"Não definido";
+    const effect=j.effect||j.description||"Sem descrição cadastrada.";
+    embed.addFields({name:"✨ "+(j.name||"Jutsu sem nome"),value:
+      "**Rank:** "+rank+"  •  **Elemento:** "+element+
+      "\n**Dano:** "+damage+"  •  **Custo:** "+cost+" CHK"+
+      "\n**Alcance:** "+range+
+      "\n**Selos:** "+seals+
+      "\n"+effect,inline:false});
+  }
+  if(list.length>20) embed.setFooter({text:"Exibindo 20 de "+list.length+" técnicas • SHINOBI NO MICHI"});
+  return embed;
 }
 function rpCharacterPanel(ownerId, character) {
   const embed = new EmbedBuilder().setColor(0xD98BB8).setTitle(`🎭 ${character.name}`).setDescription((character.description || "Sem descrição cadastrada.") + "\n\n**Personagem ativo para RP.** Para interpretar, escreva `RP:` seguido da sua mensagem no canal.").addFields({ name: "Apresentação", value: character.introduction || "Nenhuma apresentação cadastrada." }).setFooter({ text: "Personagem ativo • Painel privado" });
@@ -653,6 +692,24 @@ export async function setupSocialInteractions(client, repository) {
         const parts = interaction.customId.split(":");
         const ownerId = parts.at(-1);
         if (interaction.user.id !== ownerId) return interaction.reply({ content: "Este painel pertence a outra pessoa. Use /personagem para abrir o seu. 🌸", ephemeral: true });
+        if (interaction.isButton() && parts[1] === "masteries") {
+          const player=await repository.getPlayer("discord:"+ownerId);
+          if(!player) return interaction.reply({content:"Sua ficha shinobi não foi encontrada.",ephemeral:true});
+          const back=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("rp:sheetback:"+ownerId).setLabel("Voltar à ficha").setEmoji("↩️").setStyle(ButtonStyle.Secondary));
+          return interaction.update({embeds:[shinobiMasteryEmbed(player)],components:[back]});
+        }
+        if (interaction.isButton() && parts[1] === "jutsus") {
+          const player=await repository.getPlayer("discord:"+ownerId);
+          if(!player) return interaction.reply({content:"Sua ficha shinobi não foi encontrada.",ephemeral:true});
+          const back=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("rp:sheetback:"+ownerId).setLabel("Voltar à ficha").setEmoji("↩️").setStyle(ButtonStyle.Secondary));
+          return interaction.update({embeds:[shinobiJutsusEmbed(player)],components:[back]});
+        }
+        if (interaction.isButton() && parts[1] === "sheetback") {
+          const player=await repository.getPlayer("discord:"+ownerId);
+          if(!player) return interaction.reply({content:"Sua ficha shinobi não foi encontrada.",ephemeral:true});
+          const activeCharacter=await repository.getActiveRpCharacter(ownerId);
+          return interaction.update({embeds:[shinobiPlayerEmbed(player,activeCharacter?.imageUrl||null)],components:shinobiSheetControls(ownerId,player)});
+        }
         if (interaction.isButton() && parts[1] === "shinobi") {
           const player = await repository.getPlayer("discord:" + ownerId);
           if (!player) return interaction.reply({ content: "Você ainda não tem uma ficha shinobi. Registre-se com !registrar SeuNome e volte aqui.", ephemeral: true });
