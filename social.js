@@ -530,7 +530,8 @@ function shinobiPlayerEmbed(player, portraitUrl = null) {
       "\n*Ficha de personagem • Shinobi no Michi*"
     )
     .addFields(
-      { name: "✦ PROGRESSÃO", value: "**NÍVEL " + level + "**\n" + bar(xp, xpGoal) + "  " + xp + "/" + xpGoal + " XP\nPontos livres: **" + (player.attributePoints ?? 0) + "**", inline: false },
+      { name: "✦ PROGRESSÃO", value: "**NÍVEL " + level + "**\\n" + bar(xp, xpGoal) + "  " + xp + "/" + xpGoal + " XP\\nPontos livres: **" + (player.attributePoints ?? 0) + "**\\nAtributos iniciais: " + (6 - Number(player.initialAttributePointsRemaining ?? 0)) + "/6 distribuídos", inline: false },
+      { name: "IDENTIFICAÇÃO", value: "**Gênero:** " + (player.gender || "Não definido") + "\\n**Origem:** " + (player.origin || "Não informada"), inline: true },
       { name: "🏯 CLÃ", value: "**" + (player.clan || "Não definido") + "**", inline: true },
       { name: "🌪️ NATUREZA", value: "**" + (player.element || "Pendente") + "**", inline: true },
       { name: "⚔️ ATRIBUTOS", value: "\`\`\`\nTAI  " + (attrs.tai ?? 1) + "       NIN  " + (attrs.nin ?? 1) + "\nGEN  " + (attrs.gen ?? 1) + "       CON  " + (attrs.con ?? 1) + "\nVEL  " + (attrs.vel ?? 1) + "       PER  " + (attrs.per ?? 1) + "\n\`\`\`", inline: false },
@@ -553,9 +554,11 @@ function shinobiSheetControls(ownerId,player) {
     .addOptions(Object.entries(attrs).map(([value,label])=>({label,value,description:"Pontos disponíveis: "+(player.attributePoints??0)})));
   rows.push(new ActionRowBuilder().addComponents(select));
   rows.push(new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("rp:jutsus:"+ownerId).setLabel("Jutsus").setEmoji("📜").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("rp:masteries:"+ownerId).setLabel("Maestrias").setEmoji("📚").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("rp:jutsus:"+ownerId).setLabel("Jutsus").setEmoji("📜").setStyle(ButtonStyle.Primary)
+    new ButtonBuilder().setCustomId("rp:editprofile:"+ownerId).setLabel("Editar").setEmoji("✏️").setStyle(ButtonStyle.Secondary)
   ));
+  rows.push(new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("rp:deleteprofile:"+ownerId).setLabel("Excluir personagem").setEmoji("🗑️").setStyle(ButtonStyle.Danger)));
   return rows;
 }
 function shinobiMasteryEmbed(player) {
@@ -810,7 +813,48 @@ export async function setupSocialInteractions(client, repository) {
       if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) && interaction.customId.startsWith("rp:")) {
         const parts = interaction.customId.split(":");
         const ownerId = parts.at(-1);
+        if (interaction.isButton() && ["deleteapprove","deletereject"].includes(parts[1])) {
+          if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild) && !interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) return interaction.reply({content:"Somente a administração pode decidir essa solicitação.",ephemeral:true});
+          const targetId=parts[2], target=await repository.getPlayer("discord:"+targetId);
+          if (!target?.pendingCharacterDeletion) return interaction.reply({content:"Essa solicitação não está mais pendente.",ephemeral:true});
+          if (parts[1] === "deletereject") { delete target.pendingCharacterDeletion; await repository.savePlayer(target); return interaction.update({content:"Solicitação recusada. A ficha foi mantida.",components:[]}); }
+          const chars=await repository.getRpCharacters(targetId);
+          for (const character of chars) await repository.deleteRpCharacter(targetId,character.id);
+          await repository.resetShinobiPlayer("discord:"+targetId);
+          return interaction.update({content:"Exclusão aprovada. A ficha foi reiniciada; o jogador precisará refazer os sorteios e a criação.",components:[]});
+        }
         if (interaction.user.id !== ownerId) return interaction.reply({ content: "Este painel pertence a outra pessoa. Use /personagem para abrir o seu. 🌸", ephemeral: true });
+        if (interaction.isButton() && parts[1] === "editprofile") {
+          const player=await repository.getPlayer("discord:"+ownerId);
+          if(!player?.characterComplete)return interaction.reply({content:"Sua ficha não foi encontrada.",ephemeral:true});
+          const modal=new ModalBuilder().setCustomId("rp:profileedit:"+ownerId).setTitle("Editar personagem");
+          const name=new TextInputBuilder().setCustomId("name").setLabel("Nome").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(32).setValue(player.name||"");
+          const origin=new TextInputBuilder().setCustomId("origin").setLabel("Origem (opcional)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(60).setValue(player.origin||"");
+          const desc=new TextInputBuilder().setCustomId("description").setLabel("Descrição (opcional)").setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(900);
+          if(player.description)desc.setValue(player.description);
+          modal.addComponents(new ActionRowBuilder().addComponents(name),new ActionRowBuilder().addComponents(origin),new ActionRowBuilder().addComponents(desc));
+          return interaction.showModal(modal);
+        }
+        if (interaction.isModalSubmit() && parts[1] === "profileedit") {
+          const player=await repository.getPlayer("discord:"+ownerId);
+          if(!player?.characterComplete)return interaction.reply({content:"Sua ficha não foi encontrada.",ephemeral:true});
+          player.name=interaction.fields.getTextInputValue("name").trim();player.origin=interaction.fields.getTextInputValue("origin").trim();player.description=interaction.fields.getTextInputValue("description").trim();
+          const chars=await repository.getRpCharacters(ownerId);
+          if(chars[0]){chars[0].name=player.name;chars[0].origin=player.origin;chars[0].description=player.description;await repository.saveRpCharacter(ownerId,chars[0]);}
+          await repository.savePlayer(player);
+          return interaction.reply({embeds:[shinobiPlayerEmbed(player,player.imageUrl||null)],components:shinobiSheetControls(ownerId,player),ephemeral:true});
+        }
+        if (interaction.isButton() && parts[1] === "deleteprofile") {
+          return interaction.reply({content:"Você só pode excluir com permissão de algum ADM caso o contrário pode gerar punições tem certeza que quer continuar?",components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("rp:deleterequest:"+ownerId).setLabel("Solicitar exclusão").setStyle(ButtonStyle.Danger),new ButtonBuilder().setCustomId("rp:sheetback:"+ownerId).setLabel("Cancelar").setStyle(ButtonStyle.Secondary))],ephemeral:true});
+        }
+        if (interaction.isButton() && parts[1] === "deleterequest") {
+          const player=await repository.getPlayer("discord:"+ownerId);
+          if(!player?.characterComplete)return interaction.reply({content:"Sua ficha não foi encontrada.",ephemeral:true});
+          player.pendingCharacterDeletion=true;await repository.savePlayer(player);
+          const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("rp:deleteapprove:"+ownerId).setLabel("Aprovar exclusão").setStyle(ButtonStyle.Danger),new ButtonBuilder().setCustomId("rp:deletereject:"+ownerId).setLabel("Recusar").setStyle(ButtonStyle.Secondary));
+          await interaction.channel.send({content:"Solicitação de exclusão de personagem de <@"+ownerId+">. Apenas a administração pode decidir.",components:[row],allowedMentions:{users:[]}});
+          return interaction.update({content:"Solicitação enviada à administração. Sua ficha continua ativa até a aprovação.",components:[]});
+        }
         if (interaction.isButton() && parts[1] === "masteries") {
           const player=await repository.getPlayer("discord:"+ownerId);
           if(!player) return interaction.reply({content:"Sua ficha shinobi não foi encontrada.",ephemeral:true});
