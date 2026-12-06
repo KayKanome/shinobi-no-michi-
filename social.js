@@ -318,21 +318,90 @@ function rpHomePanel(ownerId, characters) {
 const SHINOBI_CLANS = ["Kazekage","Kaguya","Inuzuka","Nara","Hyūga","Uzumaki","Uchiha","Senju","Ōtsutsuki","Hatake","Akimichi","Yamanaka","Yuki","Aburame","Hoshikage"];
 const CHAKRA_ELEMENTS = ["Fogo","Água","Vento","Relâmpago","Terra"];
 const CLAN_INFO = {
-  "Kazekage":["🏜️","Tradição da areia, estratégia e resistência."],
-  "Kaguya":["🦴","Combate corporal e técnicas ósseas."],
-  "Inuzuka":["🐺","Rastreamento, instinto e parceria com animais."],
-  "Nara":["🌑","Estratégia, sombras e planejamento."],
-  "Hyūga":["👁️","Percepção aguçada e precisão."],
-  "Uzumaki":["🌀","Vitalidade, reservas de chakra e selos."],
-  "Uchiha":["🔥","Talento para técnicas oculares e genjutsu."],
-  "Senju":["🌳","Versatilidade e grande resistência."],
-  "Ōtsutsuki":["✨","Origem misteriosa e chakra incomum."],
-  "Hatake":["⚡","Disciplina, técnica e versatilidade."],
-  "Akimichi":["🍃","Força física e resistência."],
-  "Yamanaka":["🧠","Técnicas mentais e comunicação."],
-  "Yuki":["❄️","Afinidade com gelo e controle elemental."],
-  "Aburame":["🪲","Insetos, rastreamento e paciência."],
-  "Hoshikage":["⭐","Tradição estelar e técnicas incomuns."]
+  "Hyūga": {
+    rank: "LENDÁRIO", color: 0xD6A928,
+    image: "https://cdn.discordapp.com/attachments/1440733156008399080/1579136066445639710/b503845896402636ce0c38809e69f15e.jpg?ex=6b16bc91&is=6b156b11&hm=d8ade456dd997f487f30ed2a3fbf594b24f34ea5091cdddbe67aee9bc4fe1ad2",
+    quote: "Nada escapa aos olhos que tudo veem; a honra e a disciplina da família são absolutas.",
+    lore: "**A Nobreza dos Olhos Brancos**\nA nobreza mais antiga de Konohagakure e descendentes diretos de **Hamura Ōtsutsuki**. Portadores do lendário **Byakugan (Olho Branco)** — um dos Três Grandes Dōjutsus —, os Hyūga enxergam através de obstáculos sólidos, alcançam grandes distâncias e dominam o combate corpo a corpo com precisão extraordinária.",
+    powers: "🔮 **Visão de 360° & Raio-X:** Visualização dos 361 pontos de chakra (*Tenketsu*) do corpo humano, tornando muito difícil surpreendê-los.\n☯️ **Punho Gentil (*Jūken*):** Injeta chakra diretamente na rede interna do adversário para interromper seu fluxo de energia. Técnicas conhecidas incluem *Hakkeshō Kaiten* e *64 Palmas*."
+  },
+  "Uchiha": {
+    rank: "LENDÁRIO", color: 0xD6A928,
+    image: "https://cdn.discordapp.com/attachments/1440733156008399080/1579136067095760936/2da653f2a3c1c7459fa081ed9dcede8b.jpg?ex=6b16bc91&is=6b156b11&hm=844b5e1c774062ee3c5c25c4fe9e6827bc72e14e076602cf0f7529daa827575e&",
+    quote: "O amor profundo gera o ódio mais sombrio; nossos olhos carregam o peso da verdade.",
+    lore: "**A Linhagem Amaldiçoada**\nDescendentes diretos de **Indra Ōtsutsuki** e cofundadores de Konoha. Um clã cheio de mistério e orgulho, marcado por emoções intensas que podem despertar o lendário **Sharingan**, concedendo leitura de movimentos, reflexos extraordinários, genjutsu e grande aptidão para técnicas de fogo.",
+    powers: "👁️‍🗨️ **Sharingan & Mangekyō:** Percepção ampliada, leitura de movimentos e poderosas técnicas oculares; em estágios avançados, pode despertar o avatar **Susano'o**.\n🔥 **Chamas Supremas:** Grande afinidade com *Katon* (Estilo Fogo) e técnicas lendárias como *Amaterasu*."
+  },
+  "Yamanaka": {
+    rank: "COMUM", color: 0xE7E7E7,
+    image: "https://cdn.discordapp.com/attachments/1440733156008399080/1579136067653607494/fbeff12e30cb2d54474da5ce6d3100ad.jpg?ex=6b16bc91&is=6b156b11&hm=ecd31ccaa1404b7bc9477c0dbc540e812dda8c1d0a1297e69a2e03983e5bee94&",
+    quote: "Sua mente é um livro aberto... E eu já decidi o seu próximo passo!",
+    lore: "**O Domínio Psíquico**\nPeça fundamental da formação **Ino-Shika-Chō** e conhecidos por sua atuação na inteligência de Konoha. Enquanto mantêm sua tradição familiar ligada à floricultura, os Yamanaka se destacam em espionagem, leitura de memórias e comunicação telepática.",
+    powers: "🧠 **Controle Mental:** Técnicas que projetam a consciência do usuário para assumir o controle do corpo de um alvo ou interferir em seus movimentos, como *Shintenshin no Jutsu*.\n📡 **Radar Sensorial:** Detecção de assinaturas de chakra e comunicação telepática entre aliados."
+  },
+  "Aburame": {
+    rank: "COMUM", color: 0xE7E7E7,
+    image: "https://cdn.discordapp.com/attachments/1440733156008399080/1579136068115103944/53c463d92c536ebb397ded5f0e670497.jpg?ex=6b16bc91&is=6b156b11&hm=978723bf497f5de6e5c3897900176c38cb7a3229b783d4df7480eaf642ff74fd&",
+    quote: "Nunca subestime o silêncio... Milhares de olhos observam cada movimento seu.",
+    lore: "**A Simbiose Silenciosa**\nUm dos clãs tradicionais de Konohagakure. Misteriosos, calmos e analíticos, os Aburame realizam um pacto desde o nascimento: seus corpos abrigam os *Kikaichū*, insetos que se alimentam de chakra em troca de obediência.",
+    powers: "🕸️ **Colmeia Viva:** Enxames podem rastrear alvos, formar padrões de ataque, criar distrações e prender adversários com técnicas como *Mushidama*.\n🔋 **Drenagem de Chakra:** Os insetos podem consumir o chakra de um oponente ao entrar em contato com ele."
+  },
+  "Nara": {
+    rank: "INCOMUM", color: 0x55B96B,
+    image: "https://cdn.discordapp.com/attachments/1440733156008399080/1579136068756967515/fbd4a026de28ce7e716ab7550b970f0d.jpg?ex=6b16bc91&is=6b156b11&hm=4d776c5ff834216f77a6e60cd40a5acbf1aa39d81eafbb7d324ff02f669eb983&",
+    quote: "Que saco... Mas já calculei duzentas formas diferentes de acabar com você.",
+    lore: "**O Intelecto de Gênio**\nGuardiões das florestas de cervos de Konoha e parte da formação **Ino-Shika-Chō**. Podem parecer despreocupados, mas os Nara são estrategistas brilhantes, conhecidos por analisar padrões e transformar o ambiente em vantagem.",
+    powers: "♟️ **Estrategista Supremo:** Capacidade analítica para ler padrões de combate e preparar respostas usando o ambiente.\n🌑 **Manipulação das Sombras:** Podem estender, dividir e controlar sombras para imobilizar ou atingir adversários, com técnicas como *Kagemane* e *Kage Nui*."
+  },
+  "Akimichi": {
+    rank: "COMUM", color: 0xE7E7E7,
+    image: "https://cdn.discordapp.com/attachments/1440733156008399080/1579136069406818444/67818dbae27bc5b4a6cc44951fe0d39a.jpg?ex=6b16bc91&is=6b156b11&hm=ea469cc0061be0dd82c30d731fe72afc7e9558d1d7548544cdca97e4ed0ae338&",
+    quote: "Cada grama do meu corpo é chakra puro forjado para proteger meus companheiros!",
+    lore: "**A Força Titânica**\nUm dos clãs tradicionais de Konoha e pilar físico da formação **Ino-Shika-Chō**. Conhecidos pela lealdade e pelo grande apetite, os Akimichi convertem energia corporal em reservas de chakra para ampliar suas capacidades físicas.",
+    powers: "💪 **Expansão Corporal:** Técnicas que aumentam o tamanho e a força do corpo, como *Baika no Jutsu* e *Nikudan Sensha*.\n🦋 **Modo Borboleta:** Libera uma grande quantidade de energia para ampliar drasticamente a força do usuário."
+  },
+  "Uzumaki": {
+    rank: "LENDÁRIO", color: 0xD6A928,
+    image: "https://cdn.discordapp.com/attachments/1440733156008399080/1579136069843034214/dad45cf03f0da32eac44fd60f282b174.jpg?ex=6b16bc91&is=6b156b11&hm=1c64b2328540e031fae12cadbba2bc80e7dbe7b5bf7ef49b9f54488415c20e77&",
+    quote: "Mesmo caídos, nós sempre nos levantamos. Nossa vontade é mais forte que qualquer selo!",
+    lore: "**A Chama Indomável**\nMarcados pelos cabelos vermelhos e por uma força vital extraordinária, os Uzumaki descendem de **Uzushiogakure** e possuem laços distantes com os Senju. São conhecidos por suas grandes reservas de chakra e pelo domínio do **Fūinjutsu**.",
+    powers: "🔋 **Vitalidade & Reservas de Chakra:** Resistência extraordinária, grande capacidade de recuperação e aptidão para técnicas de selamento.\n⛓️ **Correntes Adamantinas (*Kongō Fūsa*):** Correntes de chakra capazes de restringir alvos poderosos e conter seu fluxo de energia."
+  },
+  "Senju": {
+    rank: "LENDÁRIO", color: 0xD6A928,
+    image: "https://cdn.discordapp.com/attachments/1440733156008399080/1579136070631686255/a95ffd6e8fa57d92614baed9da61a8b0.jpg?ex=6b16bc92&is=6b156b12&hm=51fd92e468c09b96e633773cedb75276f292d9b6bf56737f1253dfb468baaff5&",
+    quote: "A verdadeira força nasce da vontade de proteger aqueles que amamos.",
+    lore: "**Os Fundadores da Paz**\nDescendentes de **Asura Ōtsutsuki** e fundadores de Konohagakure. Rivais históricos dos Uchiha, os Senju são conhecidos por sua energia física, versatilidade e capacidade de dominar diferentes artes shinobi.",
+    powers: "🌳 **Liberação de Madeira (*Mokuton*):** Aptidão rara para criar estruturas e florestas de madeira com chakra.\n⚡ **Maestria Versátil:** Tradição de excelência em diferentes áreas ninja, incluindo ninjutsu, taijutsu e técnicas de suporte."
+  },
+  "Kazekage": {
+    rank: "RARO", color: 0x3689D6,
+    image: "https://cdn.discordapp.com/attachments/1440733156008399080/1579136071617351774/68192d37d7dbd6754577b4d77d54f92b.jpg?ex=6b16bc92&is=6b156b12&hm=8a0708b70747ea45e1e8da73348210b699d55bb768b906009a28f88569c0cb8f&",
+    quote: "A areia não conhece piedade; ela esmaga aqueles que ousam desafiar o deserto!",
+    lore: "**Os Soberanos do Deserto**\nLinhagem associada à liderança de Sunagakure e ao País do Vento. Seus membros são conhecidos pela resistência em ambientes extremos e pela afinidade hereditária com o **Jiton (Liberação de Magnetismo)**.",
+    powers: "🛡️ **Defesa de Areia:** Controle de areia que pode reagir a ameaças e formar proteções.\n🧲 **Controle Mineral:** Manipulação de areia, poeira dourada (*Sakin*) ou areia de ferro (*Satetsu*) em técnicas de combate."
+  },
+  "Kaguya": {
+    rank: "RARO", color: 0x3689D6,
+    image: "https://cdn.discordapp.com/attachments/1440733156008399080/157913607?ex=6b16bc92&is=6b156b12&hm=fb3dac6aefe553ca0739fd22c04750889cdbf5d3f2f2551bc14a2b7b21791761&",
+    quote: "Nosso próprio corpo é a arma definitiva; a batalha é a nossa dança!",
+    lore: "**A Fúria Ancestral**\nDescendentes de uma linhagem antiga do País da Água, os Kaguya são conhecidos por sua natureza combativa e pela rara Kekkei Genkai **Shikotsumyaku**, que permite transformar os próprios ossos em armas.",
+    powers: "💀 **Armadura Óssea:** Manipulação e fortalecimento dos próprios ossos para defesa e combate.\n⚔️ **As Cinco Danças:** Técnicas que criam lâminas, lanças e estruturas ósseas, como *Tsubaki no Mai* e *Sawarabi no Mai*."
+  },
+  "Hatake": {
+    rank: "INCOMUM", color: 0x55B96B,
+    image: "https://cdn.discordapp.com/attachments/1440733156008399080/1579136081574760599/209ea5d8092a304284d081584a21acb6.jpg?ex=6b16bc94&is=6b156b14&hm=fb3dac6aefe553ca0739fd22c04750889cdbf5d3f2f2551bc14a2b7b21791761&",
+    quote: "Aqueles que abandonam seus companheiros são piores que lixo!",
+    lore: "**O Prodígio da Presa Branca**\nUma linhagem pequena e lendária de Konohagakure, conhecida por produzir shinobi completos, velozes e precisos, com grande domínio de armas e instinto de sobrevivência.",
+    powers: "⚔️ **Versatilidade de Elite:** Aptidão para armas brancas e técnicas de chakra, incluindo técnicas elétricas como *Raikiri* e *Shiden*.\n🐺 **Pacto Canino:** Tradição de parceria e invocação de cães ninjas rastreadores (*Ninken*)."
+  },
+  "Inuzuka": {
+    rank: "COMUM", color: 0xE7E7E7,
+    image: "https://cdn.discordapp.com/attachments/1502452909361725540/1579143101778235552/1796390706824.jpg?ex=6b16c31e&is=6b15719e&hm=54d0681ad39b7ffbef8cc425b6b5c81d7f4fda947e6554c0e302b9eb5ff664b9&",
+    quote: "Onde um vai, a matilha inteira avança. Nossas presas nunca erram o alvo!",
+    lore: "**O Sangue Selvagem**\nOriginários de Konohagakure, os Inuzuka são uma família feroz e leal, reconhecida pelas marcas em forma de presas. Desde a infância, cada membro pode formar uma parceria com um companheiro canino (*Ninken*) para lutar lado a lado.",
+    powers: "👃 **Sentidos Animalescos:** Olfato e audição extremamente apurados, úteis para rastreamento e percepção.\n🐾 **Combate Bestial:** Velocidade e ataques sincronizados com o parceiro, incluindo técnicas como *Gatsūga* e *Sōtōrō*."
+  }
 };
 
 function clanEmojiUrl(emoji) {
@@ -346,20 +415,23 @@ function clanEmojiUrl(emoji) {
 function clanRollPanel(player, ownerId) {
   const draft = player.clanDraft;
   const clan = draft.options[0];
-  const info = CLAN_INFO[clan] || ["🥷", "Uma tradição shinobi com técnicas e costumes próprios."];
+  const info = CLAN_INFO[clan];
   const remaining = 2 - draft.rerolls;
+  const rank = info?.rank || "TRADIÇÃO SHINOBI";
+  const color = info?.color || 0xB85C38;
+  const description = info
+    ? "*“" + info.quote + "”*\n\n📜 " + info.lore + "\n\n⚡ **Destaques & Poderes**\n" + info.powers
+    : (CLAN_INFO_FALLBACK[clan] || "Uma tradição shinobi com técnicas e costumes próprios.");
   const embed = new EmbedBuilder()
-    .setColor(0xB85C38)
-    .setTitle("🎴 Seu clã")
-    .setDescription("O destino apresentou um clã para você. Conheça sua tradição antes de decidir.")
-    .setThumbnail(clanEmojiUrl(info[0]))
+    .setColor(color)
+    .setTitle((rank === "LENDÁRIO" ? "👑" : rank === "RARO" ? "💎" : rank === "INCOMUM" ? "✨" : "🎉") + " ROLL " + rank + ": CLÃ " + clan.toLocaleUpperCase("pt-BR"))
+    .setDescription("🎴 **Roleta de linhagens**\n\n" + description)
     .addFields(
-      { name: clan, value: info[1], inline: false },
-      { name: "Sorteio", value: (draft.rerolls + 1) + " de 3", inline: true },
-      { name: "Novas tentativas", value: String(remaining), inline: true }
+      { name: "Sorteio", value: "**" + (draft.rerolls + 1) + " de 3**", inline: true },
+      { name: "Novas tentativas", value: "**" + remaining + "**", inline: true }
     )
-    .setFooter({ text: "Escolha este clã ou peça um novo sorteio. Clãs anteriores não se repetem." });
-
+    .setFooter({ text: "Todos os clãs têm a mesma chance de serem sorteados • Escolha ou tente novamente" });
+  if (info?.image) embed.setImage(info.image);
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setCustomId("rp:clanchoose:0:" + ownerId)
@@ -376,10 +448,10 @@ function clanRollPanel(player, ownerId) {
   return { embeds: [embed], components: [row] };
 }
 function drawClanOptions(history = []) {
+  // Raridade é apenas visual: todos os clãs disponíveis têm exatamente o mesmo peso.
   const pool = SHINOBI_CLANS.filter(name => !history.includes(name));
   if (!pool.length) return [];
-  const index = Math.floor(Math.random() * pool.length);
-  return [pool[index]];
+  return [pool[Math.floor(Math.random() * pool.length)]];
 }
 function shinobiPlayerEmbed(player, portraitUrl = null) {
   const attrs = player.attributes || {};
