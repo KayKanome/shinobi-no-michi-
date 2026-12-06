@@ -473,9 +473,11 @@ function newShinobiDraft(id) {
 function characterCreationModal(ownerId,draft={}) {
   const modal=new ModalBuilder().setCustomId("rp:charactersave:"+ownerId).setTitle("Criar personagem");
   const name=new TextInputBuilder().setCustomId("name").setLabel("Nome").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(32).setPlaceholder("Nome do personagem");
+  const image=new TextInputBuilder().setCustomId("image").setLabel("Imagem (link direto)").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(400).setPlaceholder("https://...");
   const desc=new TextInputBuilder().setCustomId("description").setLabel("Descrição").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(900).setPlaceholder("Aparência e personalidade");
-  if(draft.name)name.setValue(draft.name);if(draft.description)desc.setValue(draft.description);
-  modal.addComponents(new ActionRowBuilder().addComponents(name),new ActionRowBuilder().addComponents(desc));return modal;
+  const gender=new TextInputBuilder().setCustomId("gender").setLabel("Gênero").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(30).setPlaceholder("Feminino, Masculino ou Prefiro não dizer");
+  if(draft.name)name.setValue(draft.name);if(draft.imageUrl)image.setValue(draft.imageUrl);if(draft.description)desc.setValue(draft.description);if(draft.gender)gender.setValue(draft.gender);
+  modal.addComponents(new ActionRowBuilder().addComponents(name),new ActionRowBuilder().addComponents(image),new ActionRowBuilder().addComponents(desc),new ActionRowBuilder().addComponents(gender));return modal;
 }
 function genderChoicePanel(ownerId) {
   const menu=new StringSelectMenuBuilder().setCustomId("rp:genderselect:"+ownerId).setPlaceholder("Gênero").setMinValues(1).setMaxValues(1).addOptions({label:"Feminino",value:"Feminino"},{label:"Masculino",value:"Masculino"},{label:"Prefiro não dizer",value:"Prefiro não dizer"});
@@ -678,7 +680,7 @@ export async function setupSocialInteractions(client, repository) {
   startCommunityAutomation(client, repository);
   const commands = [
     new SlashCommandBuilder().setName("social").setDescription("Abre seu painel social privado."),
-    new SlashCommandBuilder().setName("personagem").setDescription("Cria ou consulta sua ficha shinobi.").addAttachmentOption(option => option.setName("imagem").setDescription("Imagem do personagem; você também pode anexar depois.").setRequired(false)),
+    new SlashCommandBuilder().setName("personagem").setDescription("Cria ou consulta sua ficha shinobi."),
     new SlashCommandBuilder().setName("ficha-shinobi").setDescription("Publica sua ficha shinobi para consulta.")
       .addUserOption(option=>option.setName("jogador").setDescription("Administração pode consultar outro jogador.").setRequired(false)),
     new SlashCommandBuilder().setName("mural").setDescription("Configura o canal do Mural da Vila.")
@@ -770,18 +772,11 @@ export async function setupSocialInteractions(client, repository) {
           const ownerId=interaction.user.id, playerId="discord:"+interaction.user.id;
           let player=await repository.getPlayer(playerId);
           if(!player)player=newShinobiDraft(playerId);
-          const image=interaction.options.getAttachment("imagem");
-          if(image){if(!String(image.contentType||"").startsWith("image/"))return interaction.editReply({content:"Envie um arquivo de imagem válido."});player.imageUrl=image.url;}
           await repository.savePlayer(player);
           const chars=await repository.getRpCharacters(ownerId);
-          if(image&&chars[0]){chars[0].imageUrl=image.url;await repository.saveRpCharacter(ownerId,chars[0]);}
-          if(player.characterComplete&&chars.length)return interaction.editReply({embeds:[shinobiPlayerEmbed(player,player.imageUrl||null)],components:shinobiSheetControls(ownerId,player)});
+          if(player.characterComplete&&chars.length)return interaction.editReply({embeds:[shinobiPlayerEmbed(player,player.imageUrl||chars[0].imageUrl||null)],components:shinobiSheetControls(ownerId,player)});
           if(!player.clan||player.clan==="Sem clã"){if(!player.clanDraft){const options=drawClanOptions([]);player.clanDraft={options,history:options,rerolls:0};await repository.savePlayer(player);}return interaction.editReply(clanRollPanel(player,ownerId));}
           if(!player.element)return interaction.editReply(elementRollPanel(ownerId));
-          if(player.characterDraft){
-            if(!player.imageUrl)return interaction.editReply({content:"Seu progresso está salvo. Envie novamente /personagem com o arquivo no campo imagem para continuar."});
-            return interaction.editReply(genderChoicePanel(ownerId));
-          }
           return interaction.editReply(characterSetupPanel(ownerId,player));
         }
         if (interaction.commandName === "ficha-shinobi") {
@@ -964,10 +959,25 @@ export async function setupSocialInteractions(client, repository) {
           if(!player?.clan||!player.element)return interaction.reply({content:"Conclua os sorteios primeiro.",ephemeral:true});
           const name=interaction.fields.getTextInputValue("name").trim();
           if(name.length<2)return interaction.reply({content:"O nome precisa ter pelo menos 2 caracteres.",ephemeral:true});
-          player.characterDraft={name,description:interaction.fields.getTextInputValue("description").trim()};
+          const imageUrl=interaction.fields.getTextInputValue("image").trim();
+          const description=interaction.fields.getTextInputValue("description").trim();
+          const gender=interaction.fields.getTextInputValue("gender").trim();
+          let parsedImage;
+          try { parsedImage=new URL(imageUrl); } catch { return interaction.reply({content:"O link da imagem não é válido. Envie um endereço completo começando com https://",ephemeral:true}); }
+          if(!["http:","https:"].includes(parsedImage.protocol))return interaction.reply({content:"O link da imagem precisa começar com http:// ou https://",ephemeral:true});
+          if(!["Feminino","Masculino","Prefiro não dizer"].includes(gender))return interaction.reply({content:"No campo Gênero, escreva: Feminino, Masculino ou Prefiro não dizer.",ephemeral:true});
+          player.characterDraft={name,imageUrl,description,gender};
+          player.imageUrl=imageUrl;
+          player.name=name;player.gender=gender;player.description=description;player.characterComplete=true;
+          const existing=await repository.getRpCharacters(ownerId);
+          const character=existing[0]||{id:randomUUID(),introduction:""};
+          Object.assign(character,{name,imageUrl,description,gender});
+          for(const duplicate of existing.slice(1))await repository.deleteRpCharacter(ownerId,duplicate.id);
+          await repository.saveRpCharacter(ownerId,character);
+          await repository.setActiveRpCharacter(ownerId,character.id);
+          delete player.characterDraft;
           await repository.savePlayer(player);
-          if(!player.imageUrl)return interaction.reply({content:"Falta a imagem do personagem. Use /personagem e anexe o arquivo no campo imagem; seu nome e descrição já ficaram salvos.",ephemeral:true});
-          return interaction.reply({...genderChoicePanel(ownerId),ephemeral:true});
+          return interaction.reply({content:"Ficha criada! Sua jornada shinobi começou. 🌸",embeds:[shinobiPlayerEmbed(player,imageUrl)],components:shinobiSheetControls(ownerId,player),ephemeral:true});
         }
         if (interaction.isStringSelectMenu() && parts[1] === "genderselect") {
           const player=await repository.getPlayer("discord:"+ownerId);
