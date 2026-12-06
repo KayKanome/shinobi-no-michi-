@@ -558,7 +558,6 @@ function shinobiSheetControls(ownerId,player) {
     new ButtonBuilder().setCustomId("rp:masteries:"+ownerId).setLabel("Maestrias").setEmoji("📚").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("rp:editprofile:"+ownerId).setLabel("Editar").setEmoji("✏️").setStyle(ButtonStyle.Secondary)
   ));
-  rows.push(new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("rp:deleteprofile:"+ownerId).setLabel("Excluir personagem").setEmoji("🗑️").setStyle(ButtonStyle.Danger)));
   return rows;
 }
 function shinobiMasteryEmbed(player) {
@@ -825,6 +824,10 @@ export async function setupSocialInteractions(client, repository) {
         }
         if (interaction.user.id !== ownerId) return interaction.reply({ content: "Este painel pertence a outra pessoa. Use /personagem para abrir o seu. 🌸", ephemeral: true });
         if (interaction.isButton() && parts[1] === "editprofile") {
+          const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("rp:profilemodal:"+ownerId).setLabel("Editar dados").setEmoji("✏️").setStyle(ButtonStyle.Primary),new ButtonBuilder().setCustomId("rp:deleteprofile:"+ownerId).setLabel("Excluir personagem").setEmoji("🗑️").setStyle(ButtonStyle.Danger));
+          return interaction.reply({content:"**Editar personagem**\\nEscolha o que deseja alterar.",components:[row],ephemeral:true});
+        }
+        if (interaction.isButton() && parts[1] === "profilemodal") {
           const player=await repository.getPlayer("discord:"+ownerId);
           if(!player?.characterComplete)return interaction.reply({content:"Sua ficha não foi encontrada.",ephemeral:true});
           const modal=new ModalBuilder().setCustomId("rp:profileedit:"+ownerId).setTitle("Editar personagem");
@@ -985,9 +988,7 @@ export async function setupSocialInteractions(client, repository) {
           return interaction.showModal(rpCharacterModal(ownerId, character));
         }
         if (interaction.isButton() && parts[1] === "delete") {
-          const deleted = await repository.deleteRpCharacter(ownerId, parts[2]);
-          if (deleted) await repository.resetShinobiPlayer("discord:" + ownerId);
-          return interaction.update({ content: deleted ? "Personagem excluído. Sua ficha Shinobi foi reiniciada; ao criar outro personagem, você fará todos os sorteios e distribuirá os atributos novamente. 🌸" : "Não encontrei esse personagem.", ...rpHomePanel(ownerId, await repository.getRpCharacters(ownerId)) });
+          return interaction.reply({content:"Você só pode excluir com permissão de algum ADM caso o contrário pode gerar punições tem certeza que quer continuar?",components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("rp:deleterequest:"+ownerId).setLabel("Solicitar exclusão").setStyle(ButtonStyle.Danger),new ButtonBuilder().setCustomId("rp:home:"+ownerId).setLabel("Cancelar").setStyle(ButtonStyle.Secondary))],ephemeral:true});
         }
         if (interaction.isButton() && parts[1] === "compose") {
           const character = (await repository.getRpCharacters(ownerId)).find(item => item.id === parts[2]);
@@ -1198,46 +1199,3 @@ export async function setupSocialInteractions(client, repository) {
         if (!Object.hasOwn(SOCIAL_ACTIONS, action)) {
           return interaction.reply({ content: "Essa interação não está disponível.", ephemeral: true });
         }
-        const picker = new UserSelectMenuBuilder()
-          .setCustomId("social:target:" + action + ":" + ownerId)
-          .setPlaceholder("Selecione quem receberá a interação")
-          .setMinValues(1)
-          .setMaxValues(1);
-        const back = new ActionRowBuilder().addComponents(
-          new ButtonBuilder().setCustomId("social:cat:interacoes:" + ownerId).setLabel("Voltar").setEmoji("⬅️").setStyle(ButtonStyle.Secondary)
-        );
-        const embed = new EmbedBuilder().setColor(0xE89BB5).setTitle(SOCIAL_ACTIONS[action].label + " 💗").setDescription("Escolha uma pessoa do servidor. A publicação aparecerá no canal.");
-        return interaction.update({ embeds: [embed], components: [new ActionRowBuilder().addComponents(picker), back] });
-      }
-
-      if (interaction.isUserSelectMenu() && parts[1] === "target") {
-        const action = parts[2];
-        const target = interaction.users.first();
-        if (!Object.hasOwn(SOCIAL_ACTIONS, action) || !target) {
-          return interaction.reply({ content: "Não consegui identificar essa interação.", ephemeral: true });
-        }
-        if (target.id === interaction.user.id) {
-          return interaction.reply({ content: "Escolha outra pessoa para essa interação. 💗", ephemeral: true });
-        }
-        if (target.bot) {
-          return interaction.reply({ content: "Escolha uma pessoa, não outro bot. 🌸", ephemeral: true });
-        }
-        await publishAction(interaction.channel, interaction.user, target, action, repository);
-        const buttons = new ActionRowBuilder().addComponents(
-          new ButtonBuilder().setCustomId("social:cat:interacoes:" + ownerId).setLabel("Mais interações").setEmoji("🤗").setStyle(ButtonStyle.Primary),
-          new ButtonBuilder().setCustomId("social:back:" + ownerId).setLabel("Voltar ao painel").setEmoji("⬅️").setStyle(ButtonStyle.Secondary)
-        );
-        return interaction.update({
-          content: "Prontinho! Sua interação com " + target + " foi publicada no canal. 🌸",
-          embeds: [],
-          components: [buttons]
-        });
-      }
-    } catch (error) {
-      console.error("Falha ao processar interação social:", error.message);
-      if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
-        await interaction.reply({ content: "A Momoka encontrou um problema. Tente novamente em instantes.", ephemeral: true }).catch(() => {});
-      }
-    }
-  });
-}
