@@ -475,13 +475,12 @@ function characterCreationModal(ownerId,draft={}) {
   const name=new TextInputBuilder().setCustomId("name").setLabel("Nome").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(32).setPlaceholder("Nome do personagem");
   const image=new TextInputBuilder().setCustomId("image").setLabel("Imagem (link direto)").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(400).setPlaceholder("https://...");
   const desc=new TextInputBuilder().setCustomId("description").setLabel("Descrição").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(900).setPlaceholder("Aparência e personalidade");
-  const gender=new TextInputBuilder().setCustomId("gender").setLabel("Gênero").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(30).setPlaceholder("Feminino, Masculino ou Prefiro não dizer");
-  if(draft.name)name.setValue(draft.name);if(draft.imageUrl)image.setValue(draft.imageUrl);if(draft.description)desc.setValue(draft.description);if(draft.gender)gender.setValue(draft.gender);
-  modal.addComponents(new ActionRowBuilder().addComponents(name),new ActionRowBuilder().addComponents(image),new ActionRowBuilder().addComponents(desc),new ActionRowBuilder().addComponents(gender));return modal;
+  if(draft.name)name.setValue(draft.name);if(draft.imageUrl)image.setValue(draft.imageUrl);if(draft.description)desc.setValue(draft.description);
+  modal.addComponents(new ActionRowBuilder().addComponents(name),new ActionRowBuilder().addComponents(image),new ActionRowBuilder().addComponents(desc));return modal;
 }
 function genderChoicePanel(ownerId) {
   const menu=new StringSelectMenuBuilder().setCustomId("rp:genderselect:"+ownerId).setPlaceholder("Gênero").setMinValues(1).setMaxValues(1).addOptions({label:"Feminino",value:"Feminino"},{label:"Masculino",value:"Masculino"},{label:"Prefiro não dizer",value:"Prefiro não dizer"});
-  return {content:"**Criação do personagem**\nNome e descrição preenchidos. Imagem anexada pelo comando /personagem.\n\n**Gênero:**",components:[new ActionRowBuilder().addComponents(menu)]};
+  return {content:"**Criação do personagem**\nDados preenchidos. Agora escolha uma das três opções de gênero para definir como Momoka e Renkage irão se referir ao personagem e identificá-lo na árvore genealógica.\n\n**Gênero:**",components:[new ActionRowBuilder().addComponents(menu)]};
 }
 function characterSetupPanel(ownerId,player) {
   const embed=new EmbedBuilder().setColor(0xD98BB8).setTitle("✨ Criação do personagem").setDescription("Clã e natureza elemental definidos. Preencha os quatro campos para concluir sua ficha. A imagem será adicionada por link.").addFields({name:"Clã",value:player.clan,inline:true},{name:"Natureza",value:player.element,inline:true},{name:"Imagem",value:player.imageUrl?"Anexada":"Ainda não enviada",inline:true});
@@ -961,36 +960,26 @@ export async function setupSocialInteractions(client, repository) {
           if(name.length<2)return interaction.reply({content:"O nome precisa ter pelo menos 2 caracteres.",ephemeral:true});
           const imageUrl=interaction.fields.getTextInputValue("image").trim();
           const description=interaction.fields.getTextInputValue("description").trim();
-          const gender=interaction.fields.getTextInputValue("gender").trim();
           let parsedImage;
           try { parsedImage=new URL(imageUrl); } catch { return interaction.reply({content:"O link da imagem não é válido. Envie um endereço completo começando com https://",ephemeral:true}); }
           if(!["http:","https:"].includes(parsedImage.protocol))return interaction.reply({content:"O link da imagem precisa começar com http:// ou https://",ephemeral:true});
-          if(!["Feminino","Masculino","Prefiro não dizer"].includes(gender))return interaction.reply({content:"No campo Gênero, escreva: Feminino, Masculino ou Prefiro não dizer.",ephemeral:true});
-          player.characterDraft={name,imageUrl,description,gender};
+          player.characterDraft={name,imageUrl,description};
           player.imageUrl=imageUrl;
-          player.name=name;player.gender=gender;player.description=description;player.characterComplete=true;
-          const existing=await repository.getRpCharacters(ownerId);
-          const character=existing[0]||{id:randomUUID(),introduction:""};
-          Object.assign(character,{name,imageUrl,description,gender});
-          for(const duplicate of existing.slice(1))await repository.deleteRpCharacter(ownerId,duplicate.id);
-          await repository.saveRpCharacter(ownerId,character);
-          await repository.setActiveRpCharacter(ownerId,character.id);
-          delete player.characterDraft;
           await repository.savePlayer(player);
-          return interaction.reply({content:"Ficha criada! Sua jornada shinobi começou. 🌸",embeds:[shinobiPlayerEmbed(player,imageUrl)],components:shinobiSheetControls(ownerId,player),ephemeral:true});
+          return interaction.reply({...genderChoicePanel(ownerId),ephemeral:true});
         }
         if (interaction.isStringSelectMenu() && parts[1] === "genderselect") {
           const player=await repository.getPlayer("discord:"+ownerId);
           if(!player?.characterDraft)return interaction.reply({content:"Etapa expirada. Use /personagem para continuar.",ephemeral:true});
           const gender=interaction.values[0];
           if(!["Feminino","Masculino","Prefiro não dizer"].includes(gender))return interaction.reply({content:"Opção inválida.",ephemeral:true});
-          if(!player.imageUrl)return interaction.reply({content:"Falta a imagem. Use /personagem e anexe o arquivo no campo imagem; seu progresso está salvo.",ephemeral:true});
           const d=player.characterDraft;
+          if(!d.imageUrl)return interaction.reply({content:"O link da imagem não foi encontrado. Abra /personagem e preencha novamente o formulário.",ephemeral:true});
           const existing=await repository.getRpCharacters(ownerId);
           const character=existing[0]||{id:randomUUID(),introduction:""};
-          Object.assign(character,{name:d.name,imageUrl:player.imageUrl,description:d.description,gender});
+          Object.assign(character,{name:d.name,imageUrl:d.imageUrl,description:d.description,gender});
           for(const duplicate of existing.slice(1)) await repository.deleteRpCharacter(ownerId,duplicate.id);
-          player.name=d.name;player.gender=gender;player.description=d.description;player.characterComplete=true;
+          player.name=d.name;player.imageUrl=d.imageUrl;player.gender=gender;player.description=d.description;player.characterComplete=true;
           await repository.saveRpCharacter(ownerId,character);
           await repository.setActiveRpCharacter(ownerId,character.id);
           delete player.characterDraft;
