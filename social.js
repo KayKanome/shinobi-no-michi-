@@ -433,7 +433,7 @@ function clanRollPanel(player, ownerId) {
       { name: "Sorteio", value: "**" + (draft.rerolls + 1) + " de 3**", inline: true },
       { name: "Novas tentativas", value: "**" + remaining + "**", inline: true }
     )
-    .setFooter({ text: "Todos os clãs têm a mesma chance de serem sorteados • Escolha ou tente novamente" });
+    .setFooter({ text: "Escolha seu clã ou sorteie novamente" });
   if (info?.image) embed.setImage(info.image);
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder()
@@ -451,7 +451,6 @@ function clanRollPanel(player, ownerId) {
   return { embeds: [embed], components: [row] };
 }
 function drawClanOptions(history = []) {
-  // Raridade é apenas visual: todos os clãs disponíveis têm exatamente o mesmo peso.
   const pool = SHINOBI_CLANS.filter(name => !history.includes(name));
   if (!pool.length) return [];
   return [pool[Math.floor(Math.random() * pool.length)]];
