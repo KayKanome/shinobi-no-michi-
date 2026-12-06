@@ -484,7 +484,7 @@ function genderChoicePanel(ownerId) {
   return {content:"**Criação do personagem**\nNome e descrição preenchidos. Imagem anexada pelo comando /personagem.\n\n**Gênero:**",components:[new ActionRowBuilder().addComponents(menu)]};
 }
 function characterSetupPanel(ownerId,player) {
-  const embed=new EmbedBuilder().setColor(0xD98BB8).setTitle("✨ Criação do personagem").setDescription("Clã e natureza elemental definidos. Preencha os dados para concluir sua ficha. A imagem pode ser anexada no comando /personagem.").addFields({name:"Clã",value:player.clan,inline:true},{name:"Natureza",value:player.element,inline:true},{name:"Imagem",value:player.imageUrl?"Anexada":"Ainda não enviada",inline:true});
+  const embed=new EmbedBuilder().setColor(0xD98BB8).setTitle("✨ Criação do personagem").setDescription("Clã e natureza elemental definidos. Preencha os quatro campos para concluir sua ficha. A imagem será adicionada por link.").addFields({name:"Clã",value:player.clan,inline:true},{name:"Natureza",value:player.element,inline:true},{name:"Imagem",value:player.imageUrl?"Anexada":"Ainda não enviada",inline:true});
   return {embeds:[embed],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("rp:characterstart:"+ownerId).setLabel("Preencher personagem").setEmoji("✏️").setStyle(ButtonStyle.Success))]};
 }
 
