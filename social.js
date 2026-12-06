@@ -422,9 +422,9 @@ function clanRollPanel(player, ownerId) {
   const remaining = 2 - draft.rerolls;
   const rank = info?.rank || "TRADIÇÃO SHINOBI";
   const color = info?.color || 0xB85C38;
-  const description = info
-    ? "*“" + info.quote + "”*\n\n📜 " + info.lore + "\n\n⚡ **Destaques & Poderes**\n" + info.powers
-    : (CLAN_INFO_FALLBACK[clan] || "Uma tradição shinobi com técnicas e costumes próprios.");
+  const lore = String(info?.lore || CLAN_INFO_FALLBACK[clan] || "Uma tradição shinobi com técnicas e costumes próprios.").replace(/\*\*/g, "").replace(/\n/g, " ").slice(0, 210);
+  const power = String(info?.powers || "").replace(/\*\*/g, "").replace(/\n/g, " ").slice(0, 150);
+  const description = info ? "*“" + info.quote + "”*\n\n" + lore + (power ? "\n\n⚡ " + power : "") : lore;
   const embed = new EmbedBuilder()
     .setColor(color)
     .setTitle((rank === "LENDÁRIO" ? "👑" : rank === "RARO" ? "💎" : rank === "INCOMUM" ? "✨" : "🎉") + " ROLL " + rank + ": CLÃ " + clan.toLocaleUpperCase("pt-BR"))
@@ -1198,4 +1198,3 @@ export async function setupSocialInteractions(client, repository) {
         const action = parts[2];
         if (!Object.hasOwn(SOCIAL_ACTIONS, action)) {
           return interaction.reply({ content: "Essa interação não está disponível.", ephemeral: true });
-        }
