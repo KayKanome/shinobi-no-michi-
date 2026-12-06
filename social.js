@@ -390,7 +390,7 @@ const CLAN_INFO = {
   },
   "Hatake": {
     rank: "INCOMUM", color: 0x55B96B,
-    image: "https://cdn.discordapp.com/attachments/1440733156008399080/1579136081574760599/209ea5d8092a304284d081584a21acb6.jpg?ex=6b16bc94&is=6b156b14&hm=fb3dac6aefe553ca0739fd22c04750889cdbf5d3f2f2551bc14a2b7b21791761&",
+    image: "https://cdn.discordapp.com/attachments/1440733156008399080/1579136616755372132/IMG_20261206_110416.jpg?ex=6b16bd14&is=6b156b94&hm=b56cddd78c5c0e156fb8e257d75a59d0f0b87306933385ddb5ff98d667e92d08&",
     quote: "Aqueles que abandonam seus companheiros são piores que lixo!",
     lore: "**O Prodígio da Presa Branca**\nUma linhagem pequena e lendária de Konohagakure, conhecida por produzir shinobi completos, velozes e precisos, com grande domínio de armas e instinto de sobrevivência.",
     powers: "⚔️ **Versatilidade de Elite:** Aptidão para armas brancas e técnicas de chakra, incluindo técnicas elétricas como *Raikiri* e *Shiden*.\n🐺 **Pacto Canino:** Tradição de parceria e invocação de cães ninjas rastreadores (*Ninken*)."
