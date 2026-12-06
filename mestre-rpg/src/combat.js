@@ -179,7 +179,7 @@ export async function createSession(pool,{channelId,guildId,title,scenario,owner
   for(const userId of ids){
     const c=await syncCombatSheet(pool,guildId,userId);
     if(!c)throw new Error("Todos precisam ter uma ficha shinobi na Momoka.");
-    if(!c.clan||c.clan==="Sem clã"||!c.primary_style)throw new Error("Todos precisam sortear o clã e a especialização na ficha shinobi da Momoka antes da sessão.");
+    if(!c.clan||c.clan==="Sem clã")throw new Error("Todos precisam ter o sorteio de clã concluído na ficha shinobi da Momoka.");
     if(!c.element)throw new Error("Todos precisam sortear o elemento na ficha shinobi da Momoka antes da sessão.");
     if(c.attribute_points>0||c.initial_attribute_points_remaining>0)throw new Error("Todos precisam distribuir os pontos de atributo antes de iniciar a sessão.");
     chars.push(c);
