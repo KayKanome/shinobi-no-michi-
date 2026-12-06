@@ -521,6 +521,11 @@ function shinobiPlayerEmbed(player, portraitUrl = null) {
   const jutsus = (player.knownJutsus || [])
     .map(j => typeof j === "string" ? j : j.name)
     .filter(Boolean);
+  const genderDisplay = ({
+    "Feminino": "♀️ **Feminino**",
+    "Masculino": "♂️ **Masculino**",
+    "Prefiro não dizer": "⚧️ **Prefiro não dizer**"
+  })[player.gender] || "⚪ **Não definido**";
   const embed = new EmbedBuilder()
     .setColor(0x344B63)
     .setAuthor({ name: "DAWNAGAKURE  •  REGISTRO SHINOBI" })
@@ -530,8 +535,8 @@ function shinobiPlayerEmbed(player, portraitUrl = null) {
       "\n*Ficha de personagem • Shinobi no Michi*"
     )
     .addFields(
-      { name: "✦ PROGRESSÃO", value: "**NÍVEL " + level + "**\\n" + bar(xp, xpGoal) + "  " + xp + "/" + xpGoal + " XP\\nPontos livres: **" + (player.attributePoints ?? 0) + "**\\nAtributos iniciais: " + (6 - Number(player.initialAttributePointsRemaining ?? 0)) + "/6 distribuídos", inline: false },
-      { name: "IDENTIFICAÇÃO", value: "**Gênero:** " + (player.gender || "Não definido") + "\\n**Origem:** " + (player.origin || "Não informada"), inline: true },
+      { name: "✦ PROGRESSÃO", value: "**NÍVEL " + level + "**\n" + bar(xp, xpGoal) + "  " + xp + "/" + xpGoal + " XP\nPontos livres: **" + (player.attributePoints ?? 0) + "**\nAtributos iniciais: " + (6 - Number(player.initialAttributePointsRemaining ?? 0)) + "/6 distribuídos", inline: false },
+      { name: "🌸 IDENTIFICAÇÃO", value: genderDisplay, inline: true },
       { name: "🏯 CLÃ", value: "**" + (player.clan || "Não definido") + "**", inline: true },
       { name: "🌪️ NATUREZA", value: "**" + (player.element || "Pendente") + "**", inline: true },
       { name: "⚔️ ATRIBUTOS", value: "\`\`\`\nTAI  " + (attrs.tai ?? 1) + "       NIN  " + (attrs.nin ?? 1) + "\nGEN  " + (attrs.gen ?? 1) + "       CON  " + (attrs.con ?? 1) + "\nVEL  " + (attrs.vel ?? 1) + "       PER  " + (attrs.per ?? 1) + "\n\`\`\`", inline: false },
