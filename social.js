@@ -975,7 +975,7 @@ export async function setupSocialInteractions(client, repository) {
           await repository.saveRpCharacter(ownerId,character);await repository.setActiveRpCharacter(ownerId,character.id);delete player.characterDraft;await repository.savePlayer(player);
           return interaction.update({content:"Ficha criada! Sua jornada shinobi começou. 🌸",embeds:[shinobiPlayerEmbed(player,character.imageUrl||null)],components:shinobiSheetControls(ownerId,player)});
         }
-        if (interaction.isButton() && parts[1] === "create") return interaction.showModal(rpCharacterModal(ownerId));
+        if (interaction.isButton() && parts[1] === "create") return interaction.reply({content:"Cada jogador pode ter apenas um personagem. Use /personagem para criar ou consultar sua ficha shinobi.",ephemeral:true});
         if (interaction.isButton() && parts[1] === "home") return interaction.update(rpHomePanel(ownerId, await repository.getRpCharacters(ownerId)));
         if (interaction.isStringSelectMenu() && parts[1] === "choose") {
           const character = (await repository.getRpCharacters(ownerId)).find(item => item.id === interaction.values[0]);
@@ -999,6 +999,7 @@ export async function setupSocialInteractions(client, repository) {
         if (interaction.isModalSubmit() && (parts[1] === "savecreate" || parts[1] === "saveedit")) {
           const editing = parts[1] === "saveedit";
           const existing = editing ? (await repository.getRpCharacters(ownerId)).find(item => item.id === parts[2]) : null;
+          if (!editing && (await repository.getRpCharacters(ownerId)).length) return interaction.reply({ content: "Você já possui um personagem. Cada jogador pode ter apenas um.", ephemeral: true });
           if (editing && !existing) return interaction.reply({ content: "Esse personagem não foi encontrado.", ephemeral: true });
           const name = interaction.fields.getTextInputValue("name").trim();
           const imageUrl = interaction.fields.getTextInputValue("image").trim();
