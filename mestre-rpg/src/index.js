@@ -323,9 +323,10 @@ client.on("messageCreate", async message => {
   }
   const rpMatch = content.match(/^RP(?:zinho|zão|zao)?\s*:\s*([\s\S]*)$/i);
   if (!rpMatch) return;
-  const found=await pool.query("SELECT * FROM mestre_sessions WHERE channel_id=$1 AND active=TRUE",[message.channelId]).catch(()=>({rows:[]}));
+  const found=await pool.query("SELECT * FROM mestre_sessions WHERE channel_id=$1 AND active=TRUE",[message.channelId]).catch(error=>{console.error("Falha ao localizar sessão RP:",error);return {rows:[]};});
   const session=found.rows[0];
-  if(!session || !(session.player_ids||[]).includes(message.author.id)) return;
+  if(!session) return message.reply("⚠️ Não encontrei uma sessão ativa neste canal. Inicie uma sessão com /sessao ou use a sala privada criada por /solo.");
+  if(!(session.player_ids||[]).includes(message.author.id)) return message.reply("⚠️ Você não está registrado como participante desta sessão. Encerre e crie a sessão novamente incluindo seu usuário na lista de jogadores.");
   const actionText=rpMatch[1].trim();
   if(!actionText) return message.reply("Depois de RP:, descreva a ação.");
   try {
