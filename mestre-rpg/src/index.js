@@ -47,7 +47,7 @@ const slashCommands = [
 async function handleSlashCommand(interaction) {
   const name = interaction.commandName;
   if (name === "ajuda") return interaction.reply({ content: helpText().replaceAll("!renkage ", "/").replaceAll("!mestre ", "/"), ephemeral: true });
-  if (name === "criar") return interaction.reply({content:"Crie ou selecione seu personagem em /personagem na Momoka. No painel do personagem, abra Ficha Shinobi para sortear clã e especialização, distribuir atributos e sortear elemento. Depois use /sessao para começar.",ephemeral:true});
+  if (name === "criar") return interaction.reply({content:"Crie ou selecione seu personagem em /personagem na Momoka. Conclua o sorteio de clã e elemento e distribua os pontos de atributo. Depois use /sessao para começar.",ephemeral:true});
   if (name === "ficha-combate") {
     const character=await syncCombatSheet(pool,interaction.guildId,interaction.user.id);
     if(!character) return interaction.reply({content:"Você precisa ter um personagem registrado na Momoka.",ephemeral:true});
@@ -156,7 +156,7 @@ function helpText() {
 async function handleCommand(message, args) {
   const sub = normalize(args[0]);
   if (sub === "ajuda" || !sub) return replyLong(message, helpText());
-  if (sub === "criar" || sub === "personagem") return message.reply("Crie ou selecione seu personagem em /personagem na Momoka e abra Ficha Shinobi para concluir os sorteios e atributos. Depois use /sessao ou /solo.");
+  if (sub === "criar" || sub === "personagem") return message.reply("Crie ou selecione seu personagem em /personagem na Momoka. Conclua o sorteio de clã e elemento e distribua os pontos de atributo. Depois use /sessao ou /solo.");
   if (sub === "solo") {
     const friend = message.mentions.users.first();
     const title = args.slice(2).join(" ").trim() || "Aventura de Renkage";
