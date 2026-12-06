@@ -383,7 +383,7 @@ const CLAN_INFO = {
   },
   "Kaguya": {
     rank: "RARO", color: 0x3689D6,
-    image: "https://cdn.discordapp.com/attachments/1440733156008399080/157913607?ex=6b16bc92&is=6b156b12&hm=fb3dac6aefe553ca0739fd22c04750889cdbf5d3f2f2551bc14a2b7b21791761&",
+    image: "https://cdn.discordapp.com/attachments/1440733156008399080/1579136081574760599/209ea5d8092a304284d081584a21acb6.jpg?ex=6b16bc94&is=6b156b14&hm=fb3dac6aefe553ca0739fd22c04750889cdbf5d3f2f2551bc14a2b7b21791761&",
     quote: "Nosso próprio corpo é a arma definitiva; a batalha é a nossa dança!",
     lore: "**A Fúria Ancestral**\nDescendentes de uma linhagem antiga do País da Água, os Kaguya são conhecidos por sua natureza combativa e pela rara Kekkei Genkai **Shikotsumyaku**, que permite transformar os próprios ossos em armas.",
     powers: "💀 **Armadura Óssea:** Manipulação e fortalecimento dos próprios ossos para defesa e combate.\n⚔️ **As Cinco Danças:** Técnicas que criam lâminas, lanças e estruturas ósseas, como *Tsubaki no Mai* e *Sawarabi no Mai*."
@@ -395,6 +395,9 @@ const CLAN_INFO = {
     lore: "**O Prodígio da Presa Branca**\nUma linhagem pequena e lendária de Konohagakure, conhecida por produzir shinobi completos, velozes e precisos, com grande domínio de armas e instinto de sobrevivência.",
     powers: "⚔️ **Versatilidade de Elite:** Aptidão para armas brancas e técnicas de chakra, incluindo técnicas elétricas como *Raikiri* e *Shiden*.\n🐺 **Pacto Canino:** Tradição de parceria e invocação de cães ninjas rastreadores (*Ninken*)."
   },
+  "Ōtsutsuki": { rank: "CLÃ SHINOBI", color: 0xB85C38, quote: "Uma linhagem cuja origem atravessa eras.", lore: "**A Origem do Chakra**\nUma linhagem ancestral ligada a histórias antigas sobre a origem do chakra.", powers: "✨ **Chakra Ancestral:** Técnicas e capacidades incomuns associadas à herança Ōtsutsuki." },
+  "Yuki": { rank: "CLÃ SHINOBI", color: 0x78BDE8, quote: "A serenidade do gelo esconde uma força implacável.", lore: "**A Linhagem do Gelo**\nConhecidos pela afinidade com água e vento, os Yuki são associados à rara Liberação de Gelo.", powers: "❄️ **Hyōton:** Combinação de água e vento para criar e controlar gelo em técnicas defensivas e ofensivas." },
+  "Hoshikage": { rank: "CLÃ SHINOBI", color: 0x8B72C9, quote: "Até a estrela mais distante pode guiar o caminho.", lore: "**A Tradição Estelar**\nUma linhagem de tradição incomum, associada a técnicas que envolvem energia e treinamento ligados às estrelas.", powers: "⭐ **Técnicas Estelares:** Estilo de combate próprio, ligado à tradição da estrela." },
   "Inuzuka": {
     rank: "COMUM", color: 0xE7E7E7,
     image: "https://cdn.discordapp.com/attachments/1502452909361725540/1579143101778235552/1796390706824.jpg?ex=6b16c31e&is=6b15719e&hm=54d0681ad39b7ffbef8cc425b6b5c81d7f4fda947e6554c0e302b9eb5ff664b9&",
