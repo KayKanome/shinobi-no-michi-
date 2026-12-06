@@ -471,16 +471,15 @@ function newShinobiDraft(id) {
   return {id,name:"",village:"Dawnagakure",clan:"Sem clã",rank:"Estudante",level:1,xp:0,ryos:100,chakra:100,maxChakra:100,style:null,attributes:{tai:1,nin:1,gen:1,con:1,vel:1,per:1},attributeSchemaVersion:2,attributePoints:6,initialAttributePointsRemaining:6,element:null,knownJutsus:[],masteries:{ninjutsu:0,genjutsu:0,armas:0,ferramentas:0,armadilhas:0,marionetes:0},inventory:{weapons:[],tools:[]},puppets:[],activePuppetId:null,companion:null,missionsCompleted:0,lastTrainingAt:null,lastMissionAt:null,characterComplete:false};
 }
 function characterCreationModal(ownerId,draft={}) {
-  const modal=new ModalBuilder().setCustomId("rp:charactersave:"+ownerId).setTitle("Criar personagem shinobi");
-  const name=new TextInputBuilder().setCustomId("name").setLabel("Nome do personagem").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(32).setPlaceholder("Ex.: Kanome");
-  const origin=new TextInputBuilder().setCustomId("origin").setLabel("Origem (opcional)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(60).setPlaceholder("Clã, região ou história");
-  const desc=new TextInputBuilder().setCustomId("description").setLabel("Descrição (opcional)").setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(900).setPlaceholder("Aparência e personalidade");
-  if(draft.name)name.setValue(draft.name);if(draft.origin)origin.setValue(draft.origin);if(draft.description)desc.setValue(draft.description);
-  modal.addComponents(new ActionRowBuilder().addComponents(name),new ActionRowBuilder().addComponents(origin),new ActionRowBuilder().addComponents(desc));return modal;
+  const modal=new ModalBuilder().setCustomId("rp:charactersave:"+ownerId).setTitle("Criar personagem");
+  const name=new TextInputBuilder().setCustomId("name").setLabel("Nome").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(32).setPlaceholder("Nome do personagem");
+  const desc=new TextInputBuilder().setCustomId("description").setLabel("Descrição").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(900).setPlaceholder("Aparência e personalidade");
+  if(draft.name)name.setValue(draft.name);if(draft.description)desc.setValue(draft.description);
+  modal.addComponents(new ActionRowBuilder().addComponents(name),new ActionRowBuilder().addComponents(desc));return modal;
 }
 function genderChoicePanel(ownerId) {
-  const menu=new StringSelectMenuBuilder().setCustomId("rp:genderselect:"+ownerId).setPlaceholder("Identificação do personagem").setMinValues(1).setMaxValues(1).addOptions({label:"Feminino",value:"Feminino"},{label:"Masculino",value:"Masculino"},{label:"Prefiro não dizer",value:"Prefiro não dizer"});
-  return {content:"Escolha a identificação de gênero. Se ainda não anexou a imagem, use /personagem novamente e envie o arquivo no campo imagem; seu progresso ficará salvo.",components:[new ActionRowBuilder().addComponents(menu)]};
+  const menu=new StringSelectMenuBuilder().setCustomId("rp:genderselect:"+ownerId).setPlaceholder("Gênero").setMinValues(1).setMaxValues(1).addOptions({label:"Feminino",value:"Feminino"},{label:"Masculino",value:"Masculino"},{label:"Prefiro não dizer",value:"Prefiro não dizer"});
+  return {content:"**Criação do personagem**\nNome e descrição preenchidos. Imagem anexada pelo comando /personagem.\n\n**Gênero:**",components:[new ActionRowBuilder().addComponents(menu)]};
 }
 function characterSetupPanel(ownerId,player) {
   const embed=new EmbedBuilder().setColor(0xD98BB8).setTitle("✨ Criação do personagem").setDescription("Clã e natureza elemental definidos. Preencha os dados para concluir sua ficha. A imagem pode ser anexada no comando /personagem.").addFields({name:"Clã",value:player.clan,inline:true},{name:"Natureza",value:player.element,inline:true},{name:"Imagem",value:player.imageUrl?"Anexada":"Ainda não enviada",inline:true});
@@ -779,7 +778,10 @@ export async function setupSocialInteractions(client, repository) {
           if(player.characterComplete&&chars.length)return interaction.editReply({embeds:[shinobiPlayerEmbed(player,player.imageUrl||null)],components:shinobiSheetControls(ownerId,player)});
           if(!player.clan||player.clan==="Sem clã"){if(!player.clanDraft){const options=drawClanOptions([]);player.clanDraft={options,history:options,rerolls:0};await repository.savePlayer(player);}return interaction.editReply(clanRollPanel(player,ownerId));}
           if(!player.element)return interaction.editReply(elementRollPanel(ownerId));
-          if(player.characterDraft)return interaction.editReply(genderChoicePanel(ownerId));
+          if(player.characterDraft){
+            if(!player.imageUrl)return interaction.editReply({content:"Seu progresso está salvo. Envie novamente /personagem com o arquivo no campo imagem para continuar."});
+            return interaction.editReply(genderChoicePanel(ownerId));
+          }
           return interaction.editReply(characterSetupPanel(ownerId,player));
         }
         if (interaction.commandName === "ficha-shinobi") {
@@ -962,18 +964,28 @@ export async function setupSocialInteractions(client, repository) {
           if(!player?.clan||!player.element)return interaction.reply({content:"Conclua os sorteios primeiro.",ephemeral:true});
           const name=interaction.fields.getTextInputValue("name").trim();
           if(name.length<2)return interaction.reply({content:"O nome precisa ter pelo menos 2 caracteres.",ephemeral:true});
-          player.characterDraft={name,origin:interaction.fields.getTextInputValue("origin").trim(),description:interaction.fields.getTextInputValue("description").trim()};
-          await repository.savePlayer(player);return interaction.reply({...genderChoicePanel(ownerId),ephemeral:true});
+          player.characterDraft={name,description:interaction.fields.getTextInputValue("description").trim()};
+          await repository.savePlayer(player);
+          if(!player.imageUrl)return interaction.reply({content:"Falta a imagem do personagem. Use /personagem e anexe o arquivo no campo imagem; seu nome e descrição já ficaram salvos.",ephemeral:true});
+          return interaction.reply({...genderChoicePanel(ownerId),ephemeral:true});
         }
         if (interaction.isStringSelectMenu() && parts[1] === "genderselect") {
           const player=await repository.getPlayer("discord:"+ownerId);
           if(!player?.characterDraft)return interaction.reply({content:"Etapa expirada. Use /personagem para continuar.",ephemeral:true});
-          if((await repository.getRpCharacters(ownerId)).length)return interaction.reply({content:"Você já possui um personagem. Cada jogador pode ter apenas um.",ephemeral:true});
-          const gender=interaction.values[0];if(!["Feminino","Masculino","Prefiro não dizer"].includes(gender))return interaction.reply({content:"Opção inválida.",ephemeral:true});if(!player.imageUrl)return interaction.reply({content:"Antes de concluir, anexe a imagem: use /personagem e envie o arquivo no campo imagem. Seu progresso já está salvo.",ephemeral:true});
-          const d=player.characterDraft;player.name=d.name;player.gender=gender;player.origin=d.origin||"";player.description=d.description||"";player.characterComplete=true;
-          const character={id:randomUUID(),name:d.name,imageUrl:player.imageUrl||"",description:d.description||"",introduction:"",gender,origin:d.origin||""};
-          await repository.saveRpCharacter(ownerId,character);await repository.setActiveRpCharacter(ownerId,character.id);delete player.characterDraft;await repository.savePlayer(player);
-          return interaction.update({content:"Ficha criada! Sua jornada shinobi começou. 🌸",embeds:[shinobiPlayerEmbed(player,character.imageUrl||null)],components:shinobiSheetControls(ownerId,player)});
+          const gender=interaction.values[0];
+          if(!["Feminino","Masculino","Prefiro não dizer"].includes(gender))return interaction.reply({content:"Opção inválida.",ephemeral:true});
+          if(!player.imageUrl)return interaction.reply({content:"Falta a imagem. Use /personagem e anexe o arquivo no campo imagem; seu progresso está salvo.",ephemeral:true});
+          const d=player.characterDraft;
+          const existing=await repository.getRpCharacters(ownerId);
+          const character=existing[0]||{id:randomUUID(),introduction:""};
+          Object.assign(character,{name:d.name,imageUrl:player.imageUrl,description:d.description,gender});
+          for(const duplicate of existing.slice(1)) await repository.deleteRpCharacter(ownerId,duplicate.id);
+          player.name=d.name;player.gender=gender;player.description=d.description;player.characterComplete=true;
+          await repository.saveRpCharacter(ownerId,character);
+          await repository.setActiveRpCharacter(ownerId,character.id);
+          delete player.characterDraft;
+          await repository.savePlayer(player);
+          return interaction.update({content:"Ficha criada! Sua jornada shinobi começou. 🌸",embeds:[shinobiPlayerEmbed(player,character.imageUrl)],components:shinobiSheetControls(ownerId,player)});
         }
         if (interaction.isButton() && parts[1] === "create") return interaction.reply({content:"Cada jogador pode ter apenas um personagem. Use /personagem para criar ou consultar sua ficha shinobi.",ephemeral:true});
         if (interaction.isButton() && parts[1] === "home") return interaction.update(rpHomePanel(ownerId, await repository.getRpCharacters(ownerId)));
