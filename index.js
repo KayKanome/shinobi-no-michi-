@@ -1083,9 +1083,12 @@ export async function startDiscordBot() {
       if (!message.guild || message.author.bot || !message.content.trim()) return;
       noteCommunityActivity(message);
       if (/^RP(?:zinho|zão|zao)?\s*:/i.test(message.content.trimStart())) {
+        console.log("[RP-DIAG] mensagem recebida", JSON.stringify({ userId: message.author.id, messageId: message.id, channelId: message.channelId, guildId: message.guildId, contentStart: message.content.slice(0, 35) }));
         const firstRpDelivery = await store.claimMessage(`discord:${message.id}`);
+        console.log("[RP-DIAG] claimMessage", JSON.stringify({ messageId: message.id, firstRpDelivery }));
         if (!firstRpDelivery) return;
-        await handleRpMessage(message, client, store);
+        const handled = await handleRpMessage(message, client, store);
+        console.log("[RP-DIAG] handleRpMessage concluído", JSON.stringify({ userId: message.author.id, handled }));
         return;
       }
       if (!message.content.trim().startsWith("!")) return;
