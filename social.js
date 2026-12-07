@@ -663,9 +663,14 @@ export async function handleRpMessage(message, client, repository) {
     await message.reply({ content: "Depois de `RP:` escreva a interpretação que deseja publicar.", allowedMentions: { repliedUser: false } });
     return true;
   }
-  const character = await repository.getActiveRpCharacter(message.author.id);
+  // A ficha Shinobi atual é a identidade oficial do RP. O personagem antigo
+  // separado só é usado como compatibilidade para contas sem ficha Shinobi completa.
+  const shinobi = await repository.getPlayer("discord:" + message.author.id);
+  const character = shinobi?.characterComplete && shinobi?.name && shinobi?.imageUrl
+    ? { id: "shinobi:" + message.author.id, name: shinobi.name, imageUrl: shinobi.imageUrl, description: shinobi.description || "", gender: shinobi.gender || "Prefiro não dizer" }
+    : await repository.getActiveRpCharacter(message.author.id);
   if (!character) {
-    await message.reply({ content: "Você ainda não escolheu um personagem ativo. Use `/personagem` e selecione um personagem antes de enviar `RP:`.", allowedMentions: { repliedUser: false } });
+    await message.reply({ content: "Sua ficha ainda não está pronta para RP. Conclua /personagem e confira se nome e imagem foram salvos.", allowedMentions: { repliedUser: false } });
     return true;
   }
   try {
