@@ -229,10 +229,11 @@ function setDistance(state,a,b,value) {
   state.distances ||= {};
   state.distances[pairKey(a,b)] = Math.max(0,Math.min(200,Number(value)||0));
 }
-function findTarget(message,session) {
-  const mentioned=message.mentions.users.find(user=>session.player_ids.includes(user.id)&&user.id!==message.author.id);
-  if(mentioned) return mentioned.id;
-  const others=session.player_ids.filter(id=>id!==message.author.id);
+function findTarget(message,session,actorId=message.author.id) {
+  const mentioned=message.content.match(/<@!?(\d+)>/g)||[];
+  const mentionedId=mentioned.map(value=>value.match(/\d+/)?.[0]).find(id=>id&&session.player_ids.includes(id)&&id!==actorId);
+  if(mentionedId) return mentionedId;
+  const others=session.player_ids.filter(id=>id!==actorId);
   return others.length===1?others[0]:null;
 }
 function parseSeals(text) {
@@ -314,23 +315,30 @@ function advanceTurn(state,playerIds) {
 }
 
 client.on("messageCreate", async message => {
-  if (message.author.bot || !message.guildId) return;
+  const isMomokaRpWebhook = Boolean(message.webhookId);
+  if ((message.author.bot && !isMomokaRpWebhook) || !message.guildId) return;
   const content=message.content.trim();
-  if (normalize(content).startsWith("!mestre") || normalize(content).startsWith("!renkage")) {
+  if (!isMomokaRpWebhook && (normalize(content).startsWith("!mestre") || normalize(content).startsWith("!renkage"))) {
     try { await handleCommand(message, content.split(/\s+/).slice(1)); }
     catch (error) { console.error("Erro no comando:",error); await message.reply("Ocorreu um erro ao executar o comando."); }
     return;
   }
-  const rpMatch = content.match(/^RP(?:zinho|zão|zao)?\s*:\s*([\s\S]*)$/i);
+  // O Renkage processa somente a cópia publicada pela Momoka via webhook.
+  // A mensagem original do jogador é apagada pela Momoka e não deve gerar ação duplicada.
+  if (!isMomokaRpWebhook) return;
+  const proxyMatch=content.match(/^<@!?(\d+)>\s+([\s\S]+)$/);
+  if(!proxyMatch) return;
+  const actorId=proxyMatch[1];
+  const rpMatch = proxyMatch[2].match(/^([\s\S]+)$/);
   if (!rpMatch) return;
   const found=await pool.query("SELECT * FROM mestre_sessions WHERE channel_id=$1 AND active=TRUE",[message.channelId]).catch(error=>{console.error("Falha ao localizar sessão RP:",error);return {rows:[]};});
   const session=found.rows[0];
   if(!session) return message.reply("⚠️ Não encontrei uma sessão ativa neste canal. Inicie uma sessão com /sessao ou use a sala privada criada por /solo.");
-  if(!(session.player_ids||[]).includes(message.author.id)) return message.reply("⚠️ Você não está registrado como participante desta sessão. Encerre e crie a sessão novamente incluindo seu usuário na lista de jogadores.");
+  if(!(session.player_ids||[]).includes(actorId)) return message.reply("⚠️ Você não está registrado como participante desta sessão.");
   const actionText=rpMatch[1].trim();
   if(!actionText) return message.reply("Depois de RP:, descreva a ação.");
   try {
-    const c=await syncCombatSheet(pool,message.guildId,message.author.id);
+    const c=await syncCombatSheet(pool,message.guildId,actorId);
     if(!c) return message.reply("Sua ficha shinobi não foi encontrada na Momoka.");
     const ids=session.player_ids||[],state=session.state||{};
     state.actions ||= Object.fromEntries(ids.map(id=>[id,3]));
@@ -340,19 +348,19 @@ client.on("messageCreate", async message => {
     state.distances ||= Object.fromEntries(ids.flatMap((a,i)=>ids.slice(i+1).map(b=>[pairKey(a,b),20])));
     state.guards ||= {};
     state.traps ||= [];
-    const lower=normalize(actionText),targetId=findTarget(message,session);
+    const lower=normalize(actionText),targetId=findTarget(message,session,actorId);
     const target=targetId?await syncCombatSheet(pool,message.guildId,targetId):null;
     const d20=()=>Math.floor(Math.random()*20)+1;
     const isGuard=/\b(bloqueio|bloquear|me defendo|preparo defesa|esquiva|esquivar|kawarimi|marionete na frente|protejo com marionete|sacrifico a marionete|sacrifico minha marionete)\b/.test(lower);
     const passTurn=/\b(fim do meu turno|encerro meu turno|passo meu turno|termino meu turno)\b/.test(lower);
     const currentTurn=state.turnOrder[state.turnIndex]||ids[0];
-    if(currentTurn!==message.author.id&&!isGuard)return message.reply("Ainda não é seu turno. Agora é a vez de <@"+currentTurn+">. Você pode usar RP: para uma reação defensiva.");
+    if(currentTurn!==actorId&&!isGuard)return message.reply("Ainda não é seu turno. Agora é a vez de <@"+currentTurn+">. Você pode usar RP: para uma reação defensiva.");
     let outcome="",usedReaction=false,modifiedTarget=false,masteryCategory=null;
     if(passTurn) {
-      state.actions[message.author.id]=0;
+      state.actions[actorId]=0;
       outcome="Você encerrou seu turno. Aguardando os outros participantes.";
     } else if(isGuard) {
-      if(!state.reactions[message.author.id]) return message.reply("Sua reação defensiva já foi usada nesta rodada.");
+      if(!state.reactions[actorId]) return message.reply("Sua reação defensiva já foi usada nesta rodada.");
       const defensiveJutsu=(c.known_jutsus||[]).find(x=>typeof x!=="string"&&x.type==="defense"&&lower.includes(normalize(x.name||"")));
       if(defensiveJutsu) {
         const seals=checkSealSequence(actionText,defensiveJutsu);
@@ -360,7 +368,7 @@ client.on("messageCreate", async message => {
         const cost=Math.max(1,(JUTSU_RANK_COST[String(defensiveJutsu.rank||"E").toUpperCase()]||Number(defensiveJutsu.cost||1))-masteryCostReduction(c,defensiveJutsu));
         if(c.current_chk<cost)return message.reply("CHK insuficiente para "+defensiveJutsu.name+".");
         c.current_chk-=seals.ok?cost:Math.max(1,Math.ceil(cost/2));
-        if(seals.ok) state.guards[message.author.id]="dodge";
+        if(seals.ok) state.guards[actorId]="dodge";
         outcome=seals.ok?defensiveJutsu.name+" preparado como reação. Custo: "+cost+" CHK.":"Selos incorretos: "+defensiveJutsu.name+" falhou e consumiu CHK parcial.";
         masteryCategory="ninjutsu";
       } else {
@@ -368,10 +376,10 @@ client.on("messageCreate", async message => {
         if(/marionete/.test(lower)&&!activePuppet)return message.reply("Você não tem uma marionete ativa em condições de proteger seu personagem.");
         if(/chakra/.test(lower)&&c.current_chk<1)return message.reply("Você não tem CHK suficiente para bloquear com chakra.");
         if(/chakra/.test(lower))c.current_chk-=1;
-        state.guards[message.author.id]=/marionete/.test(lower)?"puppet":/chakra/.test(lower)?"chakra":/bloqueio|bloquear/.test(lower)?"physical":"dodge";
-        outcome="Reação preparada: "+(state.guards[message.author.id]==="puppet"?"marionete na defesa":state.guards[message.author.id]==="chakra"?"bloqueio de chakra":state.guards[message.author.id]==="physical"?"bloqueio físico":"esquiva")+".";
+        state.guards[actorId]=/marionete/.test(lower)?"puppet":/chakra/.test(lower)?"chakra":/bloqueio|bloquear/.test(lower)?"physical":"dodge";
+        outcome="Reação preparada: "+(state.guards[actorId]==="puppet"?"marionete na defesa":state.guards[actorId]==="chakra"?"bloqueio de chakra":state.guards[actorId]==="physical"?"bloqueio físico":"esquiva")+".";
       }
-      state.reactions[message.author.id]=false;
+      state.reactions[actorId]=false;
       usedReaction=true;
     } else {
       const j=(c.known_jutsus||[]).find(x=>lower.includes(normalize(typeof x==="string"?x:(x.name||x.id||""))));
@@ -387,7 +395,7 @@ client.on("messageCreate", async message => {
         const puppet=(c.puppets||[]).find(p=>lower.includes(normalize(p.name))&&Number(p.integrity)>0);
         if(!puppet)return message.reply("Informe uma marionete existente e íntegra para trocar.");
         if(puppet.id===c.active_puppet_id)return message.reply("Essa marionete já está ativa.");
-        if(!actionCost(state,message.author.id,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
+        if(!actionCost(state,actorId,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
         c.active_puppet_id=puppet.id;
         masteryCategory="marionetes";
         outcome="Marionete ativa trocada para "+puppet.name+". A troca consumiu 1 ação.";
@@ -395,25 +403,25 @@ client.on("messageCreate", async message => {
         if(!target)return message.reply(ids.length>2?"Marque o alvo com @menção.":"Não encontrei o outro participante.");
         const puppet=(c.puppets||[]).find(p=>p.id===c.active_puppet_id&&Number(p.integrity)>0);
         if(!puppet)return message.reply("Você precisa ter uma marionete ativa e íntegra.");
-        if(getDistance(state,message.author.id,targetId)>10)return message.reply("A marionete está fora do alcance de 10 metros.");
-        if(!actionCost(state,message.author.id,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
+        if(getDistance(state,actorId,targetId)>10)return message.reply("A marionete está fora do alcance de 10 metros.");
+        if(!actionCost(state,actorId,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
         const equipped=(puppet.equipped||[]).find(x=>Number(x.baseDamage)>0);
         const base=Number(equipped?.baseDamage||3),attack=d20()+Number(c.attributes.con||1)+rollBonus(c,"marionetes"),def=targetDefense(target,state,targetId,"physical",d20),margin=attack-def.total;
         masteryCategory="marionetes";
         if(margin>0){const damage=base+Math.floor(margin/3),damageText=applyDamage(target,damage,def.mode);modifiedTarget=true;outcome=puppet.name+" atacou ("+attack+" vs "+def.total+"). "+damageText;}
         else outcome=puppet.name+" não conseguiu atingir o alvo ("+attack+" vs "+def.total+").";
       } else if(moveIntent) {
-        if(!actionCost(state,message.author.id,1)) return message.reply("Você já utilizou suas três ações nesta rodada.");
+        if(!actionCost(state,actorId,1)) return message.reply("Você já utilizou suas três ações nesta rodada.");
         const meters=5+(2*Number(c.attributes.vel||1)),retreat=/\b(recuo|recuar|fujo|fugir)\b/.test(lower);
-        for(const otherId of ids.filter(id=>id!==message.author.id)) {
-          const before=getDistance(state,message.author.id,otherId);
-          setDistance(state,message.author.id,otherId,retreat?before+meters:before-meters);
+        for(const otherId of ids.filter(id=>id!==actorId)) {
+          const before=getDistance(state,actorId,otherId);
+          setDistance(state,actorId,otherId,retreat?before+meters:before-meters);
         }
         const triggered=[];
-        for(const trap of state.traps.filter(x=>x.owner_id!==message.author.id)) {
-          const before=Number(trap.positions?.[message.author.id]??20);
-          const after=getDistance(state,message.author.id,trap.owner_id);
-          trap.positions ||= {};trap.positions[message.author.id]=after;
+        for(const trap of state.traps.filter(x=>x.owner_id!==actorId)) {
+          const before=Number(trap.positions?.[actorId]??20);
+          const after=getDistance(state,actorId,trap.owner_id);
+          trap.positions ||= {};trap.positions[actorId]=after;
           if(before>2&&after<=2) {
             const detection=d20()+Number(c.attributes.per||1)+rollBonus(c,"percepcao");
             if(detection>=Number(trap.difficulty||15))outcome+=" Você percebeu uma armadilha antes de acioná-la (PER "+detection+").";
@@ -426,12 +434,12 @@ client.on("messageCreate", async message => {
           }
         }
         state.traps=state.traps.filter(x=>!triggered.includes(x));
-        const distance=targetId?getDistance(state,message.author.id,targetId):null;
+        const distance=targetId?getDistance(state,actorId,targetId):null;
         outcome=(retreat?"Recuou ":"Avançou ")+meters+" metros."+(distance===null?"":" Distância do alvo: "+distance+" m ("+distanceCategory(distance)+").")+outcome;
       } else if(detectIntent) {
         masteryCategory="armadilhas";
-        if(!actionCost(state,message.author.id,1)) return message.reply("Você já utilizou suas três ações nesta rodada.");
-        const trap=state.traps.find(x=>x.owner_id!==message.author.id);
+        if(!actionCost(state,actorId,1)) return message.reply("Você já utilizou suas três ações nesta rodada.");
+        const trap=state.traps.find(x=>x.owner_id!==actorId);
         if(!trap) outcome="Você procurou, mas não encontrou nenhuma armadilha ativa.";
         else {
           const total=d20()+Number(c.attributes.per||1)+rollBonus(c,"percepcao");
@@ -441,8 +449,8 @@ client.on("messageCreate", async message => {
       } else if(trapIntent||tool?.id==="wire") {
         masteryCategory="armadilhas";
         if(!tool||tool.id!=="wire") return message.reply("Você precisa ter um rolo de fios no inventário.");
-        if(!actionCost(state,message.author.id,1)) return message.reply("Você já utilizou suas três ações nesta rodada.");
-        state.traps.push({owner_id:message.author.id,difficulty:15,created_round:state.round,description:"Armadilha simples de fios",positions:Object.fromEntries(ids.filter(id=>id!==message.author.id).map(id=>[id,getDistance(state,message.author.id,id)]))});
+        if(!actionCost(state,actorId,1)) return message.reply("Você já utilizou suas três ações nesta rodada.");
+        state.traps.push({owner_id:actorId,difficulty:15,created_round:state.round,description:"Armadilha simples de fios",positions:Object.fromEntries(ids.filter(id=>id!==actorId).map(id=>[id,getDistance(state,actorId,id)]))});
         outcome="Armadilha simples preparada com fios. Um oponente pode tentar percebê-la com PER.";
       } else if(j) {
         const technique=typeof j==="string"?{name:j,cost:1,baseDamage:0,actions:1,range:10,seals:[]}:j;
@@ -451,20 +459,20 @@ client.on("messageCreate", async message => {
         const cost=Math.max(1,rankCost-masteryCostReduction(c,technique)),actionsNeeded=technique.type==="defense"?0:Math.max(1,Number(technique.actions||1));
         if(c.current_chk<cost)return message.reply("CHK insuficiente para "+technique.name+".");
         if((technique.type==="genjutsu"||Number(technique.baseDamage||0)>0)&&!target)return message.reply("Marque o alvo com @menção para usar "+technique.name+".");
-        if(target&&Number(technique.range||0)>0&&getDistance(state,message.author.id,targetId)>Number(technique.range))return message.reply("O alvo está fora do alcance de "+technique.name+". Distância: "+getDistance(state,message.author.id,targetId)+" m.");
+        if(target&&Number(technique.range||0)>0&&getDistance(state,actorId,targetId)>Number(technique.range))return message.reply("O alvo está fora do alcance de "+technique.name+". Distância: "+getDistance(state,actorId,targetId)+" m.");
         const seals=checkSealSequence(actionText,technique);
         if(!seals.ok&&seals.missing)return message.reply("Informe os selos na própria ação. Exemplo: RP: uso "+technique.name+"; selos: "+(technique.seals||[]).join(", ")+".");
         if(!seals.ok) {
-          if(!actionCost(state,message.author.id,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
+          if(!actionCost(state,actorId,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
           const partial=Math.max(1,Math.ceil(cost/2));c.current_chk=Math.max(0,c.current_chk-partial);
           outcome="Sequência de selos incorreta. A técnica falhou; foram gastos "+partial+" CHK e 1 ação.";
         } else {
-          if(!actionCost(state,message.author.id,actionsNeeded))return message.reply("Você não tem ações suficientes para executar essa técnica.");
+          if(!actionCost(state,actorId,actionsNeeded))return message.reply("Você não tem ações suficientes para executar essa técnica.");
           c.current_chk-=cost;
           if(technique.type==="defense") {
-            if(!state.reactions[message.author.id])return message.reply("Sua reação defensiva já foi usada nesta rodada.");
-            state.reactions[message.author.id]=false;
-            state.guards[message.author.id]="dodge";
+            if(!state.reactions[actorId])return message.reply("Sua reação defensiva já foi usada nesta rodada.");
+            state.reactions[actorId]=false;
+            state.guards[actorId]="dodge";
             outcome=technique.name+" preparado como reação defensiva. Custo: "+cost+" CHK.";
           } else if(technique.type==="genjutsu"&&target) {
             const application=d20()+Number(c.attributes.gen||1)+rollBonus(c,"genjutsu"),resistance=d20()+Number(target.attributes.per||1)+rollBonus(target,"percepcao");
@@ -488,12 +496,12 @@ client.on("messageCreate", async message => {
       } else if(tool) {
         masteryCategory="ferramentas";
         const toolRange=Number(tool.range||10);
-        if(target&&getDistance(state,message.author.id,targetId)>toolRange)return message.reply("Alvo fora do alcance da ferramenta. Distância: "+getDistance(state,message.author.id,targetId)+" m.");
+        if(target&&getDistance(state,actorId,targetId)>toolRange)return message.reply("Alvo fora do alcance da ferramenta. Distância: "+getDistance(state,actorId,targetId)+" m.");
         if((tool.baseDamage||0)>0&&!target)return message.reply("Marque o alvo com @menção para usar "+tool.name+".");
-        if(!actionCost(state,message.author.id,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
+        if(!actionCost(state,actorId,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
         if(tool.consumable!==false)tool.quantity-=1;
         if(tool.id==="smoke") {
-          state.coveredBy=message.author.id;
+          state.coveredBy=actorId;
           outcome="Bomba de fumaça utilizada. A área está encoberta para a próxima ação narrativa.";
         } else if(Number(tool.baseDamage||0)>0&&target) {
           const attack=d20()+Number(c.attributes.con||1)+rollBonus(c,"controleChakra"),def=targetDefense(target,state,targetId,"physical",d20),margin=attack-def.total;
@@ -503,28 +511,28 @@ client.on("messageCreate", async message => {
       } else if(attackIntent) {
         if(weapon)masteryCategory="armas";
         if(!target)return message.reply(ids.length>2?"Marque o alvo com @menção para atacar.":"Não encontrei o outro participante.");
-        if(getDistance(state,message.author.id,targetId)>2)return message.reply("Armas corpo a corpo exigem até 2 metros. Distância atual: "+getDistance(state,message.author.id,targetId)+" m.");
-        if(!actionCost(state,message.author.id,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
+        if(getDistance(state,actorId,targetId)>2)return message.reply("Armas corpo a corpo exigem até 2 metros. Distância atual: "+getDistance(state,actorId,targetId)+" m.");
+        if(!actionCost(state,actorId,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
         const base=Number(weapon?.baseDamage||2),attack=d20()+Number(c.attributes.tai||1)+rollBonus(c,weapon?"armamentos":"taijutsu"),def=targetDefense(target,state,targetId,"physical",d20),margin=attack-def.total;
         if(margin>0){const damage=base+Math.floor(margin/3),damageText=applyDamage(target,damage,def.mode);modifiedTarget=true;outcome=(weapon?.name||"Ataque desarmado")+" acertou ("+attack+" vs "+def.total+"; "+def.mode+"). "+damageText;}
         else outcome="Ataque evitado ("+attack+" vs "+def.total+"; "+def.mode+").";
       } else {
-        if(!actionCost(state,message.author.id,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
+        if(!actionCost(state,actorId,1))return message.reply("Você já utilizou suas três ações nesta rodada.");
         outcome="Ação narrativa registrada: "+actionText.slice(0,300)+".";
       }
     }
     await saveCombatSheet(pool,c);
     if(modifiedTarget&&target)await saveCombatSheet(pool,target);
-    const turnAdvance=(passTurn||Number(state.actions[message.author.id]??0)<=0)?advanceTurn(state,ids):null;
+    const turnAdvance=(passTurn||Number(state.actions[actorId]??0)<=0)?advanceTurn(state,ids):null;
     const roundEnded=Boolean(turnAdvance?.roundEnded);
     if(masteryCategory)awardMastery(c,state,masteryCategory);
-    c.combat_actions=Number(state.actions[message.author.id]??3);
+    c.combat_actions=Number(state.actions[actorId]??3);
     await saveCombatSheet(pool,c);
     const history=Array.isArray(state.history)?state.history:[];
-    history.push({user_id:message.author.id,action:actionText,result:outcome,round:state.round,at:new Date().toISOString()});
+    history.push({user_id:actorId,action:actionText,result:outcome,round:state.round,at:new Date().toISOString()});
     state.history=history.slice(-40);
     const playerContext=ids.map(id=>{
-      const ch=id===message.author.id?c:(id===targetId?target:null);
+      const ch=id===actorId?c:(id===targetId?target:null);
       return ch?ch.name+" — clã "+ch.clan+", especialização "+ch.primary_style+", atributos "+JSON.stringify(ch.attributes):"Jogador "+id;
     }).join("\\n");
     const aiHistory=Array.isArray(state.aiHistory)?state.aiHistory:[];
@@ -538,11 +546,11 @@ client.on("messageCreate", async message => {
       console.warn("Falha na narração por IA; usando resultado do sistema:",error.message);
     }
     await pool.query("UPDATE mestre_sessions SET state=$1::jsonb,updated_at=NOW() WHERE channel_id=$2",[JSON.stringify(state),message.channelId]);
-    const remaining=Number(state.actions[message.author.id]??0);
-    const reply=[narration,outcome,"Ações restantes: "+remaining+"/3 • Reação: "+(state.reactions[message.author.id]?"disponível":"usada")+" • Rodada: "+state.round+(turnAdvance?" • Próximo turno: <@"+turnAdvance.next+">":"")+(roundEnded?" (nova rodada iniciada)":"")].filter(Boolean).join("\\n");
+    const remaining=Number(state.actions[actorId]??0);
+    const reply=[narration,outcome,"Ações restantes: "+remaining+"/3 • Reação: "+(state.reactions[actorId]?"disponível":"usada")+" • Rodada: "+state.round+(turnAdvance?" • Próximo turno: <@"+turnAdvance.next+">":"")+(roundEnded?" (nova rodada iniciada)":"")].filter(Boolean).join("\\n");
     await message.reply("**"+c.name+"**\\n"+reply);
-    const fresh=await syncCombatSheet(pool,message.guildId,message.author.id);
-    try{await (await client.users.fetch(message.author.id)).send({embeds:[privateCombatEmbed(fresh)]});}catch(e){console.warn("DM privada indisponível:",e.message);}
+    const fresh=await syncCombatSheet(pool,message.guildId,actorId);
+    try{await (await client.users.fetch(actorId)).send({embeds:[privateCombatEmbed(fresh)]});}catch(e){console.warn("DM privada indisponível:",e.message);}
     if(targetId&&target){const freshTarget=await syncCombatSheet(pool,message.guildId,targetId);try{await (await client.users.fetch(targetId)).send({embeds:[privateCombatEmbed(freshTarget)]});}catch(e){console.warn("DM do alvo indisponível:",e.message);}}
   } catch(error) {
     console.error("Erro ao resolver RP:",error);
